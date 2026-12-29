@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "end": 20,
+  "common": {
+    "tracks": {
+      "T-12": [[1, 1, "A"], [6, 2, "B"], [9, 3, "C"]],
+      "T-23": [[2, 1, "B"], [4, 2, "C"], [8, 3, "D"]]
+    },
+    "decisions": {
+      "1": ["apply"], "2": ["apply"], "4": ["apply"],
+      "6": ["apply"], "8": ["apply"], "9": ["apply"]
+    }
+  },
+  "cases": {
+    "S00": {
+      "tracks": {"T-07": [[11, 1, "A"], [13, 2, "B"], [15, 3, null]]},
+      "decisions": {"11": ["apply"], "13": ["apply"], "15": ["apply"]}
+    },
+    "S01": {
+      "tracks": {"T-07": [[11, 1, "A"], [15, 3, null]]},
+      "decisions": {"11": ["apply"], "15": ["apply"], "18": ["stale"]}
+    },
+    "S02": {
+      "tracks": {"T-07": [[11, 1, "A"], [13, 2, "B"], [15, 3, null]]},
+      "decisions": {"11": ["apply"], "13": ["apply"], "14": ["duplicate"], "15": ["apply"]}
+    },
+    "S03": {
+      "tracks": {"T-07": [[11, 1, "A"], [15, 3, null]]},
+      "decisions": {"11": ["apply"], "15": ["apply"]}
+    },
+    "S04": {
+      "tracks": {"T-07": [[16, 3, null]]},
+      "decisions": {"16": ["apply", "apply", "apply"]}
+    },
+    "S05": {
+      "tracks": {"T-07": [[11, 1, "A"], [15, 3, null]]},
+      "decisions": {"11": ["apply"], "15": ["apply", "duplicate", "apply"]}
+    },
+    "S06": {
+      "tracks": {"T-07": [[13, 2, "B"], [15, 3, null]]},
+      "decisions": {"13": ["apply"], "14": ["stale"], "15": ["apply"]}
+    }
+  }
+}

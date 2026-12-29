@@ -1,0 +1,130 @@
+.db-report {
+  padding: 22px 2.5vw 16px;
+  background: #191e25;
+  border-bottom: var(--line);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: var(--header);
+}
+.db-title,
+.db-cases h3,
+.db-cases dl div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.db-title button {
+  margin-left: auto;
+}
+.db-report dd,
+.db-cases dl {
+  margin: 0;
+}
+.db-stats,
+.db-cases {
+  display: grid;
+  gap: 16px;
+}
+.lf .db-cases dl {
+  padding: 0;
+}
+.lf .db-stats > div {
+  display: block;
+}
+.lf .db-stats {
+  margin: 16px 0;
+  padding: 14px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: var(--line);
+}
+.db-stats dd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  color: var(--ice);
+  font-size: 20px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.db-stats small {
+  font-weight: 400;
+}
+.db-report dt {
+  color: #bdc9d6;
+}
+.db-cases {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.db-cases article {
+  background: #141a21;
+  padding: 14px;
+  border: var(--line);
+}
+.db-cases h3 {
+  margin: 0 0 10px;
+  font: 600 14px var(--mono);
+  justify-content: space-between;
+}
+.db-cases h3 span {
+  font:
+    600 12px system-ui,
+    sans-serif;
+  color: var(--sun);
+}
+.db-cases h3 span[data-valid="true"] {
+  color: var(--mint);
+}
+.db-cases dl div {
+  justify-content: space-between;
+  gap: 2px 7px;
+  padding: 4px 0;
+}
+.db-cases p {
+  border-top: var(--line);
+  padding-top: 9px;
+  color: #c1d8ee;
+}
+.db-report .db-note {
+  font-size: 11px;
+}
+@media (max-width: 1060px) {
+  .lf .db-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .db-cases {
+    gap: 8px;
+  }
+  .db-cases article {
+    padding: 10px;
+  }
+}
+@media (max-width: 860px) {
+  .db-cases {
+    grid-template-columns: 1fr;
+  }
+  .db-cases dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+}
+@media (max-width: 610px) {
+  .db-cases dl {
+    display: block;
+  }
+  .db-report {
+    padding: 14px;
+  }
+  .db-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .db-title button {
+    margin: 6px 0 0;
+  }
+  .db-stats small {
+    width: 100%;
+  }
+}

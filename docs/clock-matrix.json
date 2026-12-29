@@ -1,0 +1,178 @@
+{
+  "test": "V02 clock matrix",
+  "mode": "process",
+  "workers": 8,
+  "status": "passed",
+  "elapsed_s": 225.194,
+  "scheduled": 210,
+  "completed_without_error": 210,
+  "engine_sha256": [
+    "c7266215367ed4bcca41f2d0e718e97ce73fb08c2b93d50e8d72125539bde9bf"
+  ],
+  "cases": {
+    "S00": {
+      "logical_sha256": [
+        "a50cf6a26e9c549b17744e4ea908e4441632a18725460cb0fae30d2acf6d882b"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.28,
+          "max_s": 20.374
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.232,
+          "max_s": 5.318
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.073,
+          "max_s": 0.094
+        }
+      }
+    },
+    "S01": {
+      "logical_sha256": [
+        "e4d9c4694092218696170147b314617ed335cc95a6ae3f25dd3233687ebaf099"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.291,
+          "max_s": 20.356
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.234,
+          "max_s": 5.317
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.074,
+          "max_s": 0.096
+        }
+      }
+    },
+    "S02": {
+      "logical_sha256": [
+        "79e3f3b65bdf00f935063994ccfd14a09d544b8138ebdf5b228567d8c15ea2b0"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.288,
+          "max_s": 20.352
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.219,
+          "max_s": 5.311
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.073,
+          "max_s": 0.096
+        }
+      }
+    },
+    "S03": {
+      "logical_sha256": [
+        "87b04760163f058e462102cc9ef8dbe07a275caff15fbe687a3399696488f12d"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.282,
+          "max_s": 20.351
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.218,
+          "max_s": 5.34
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.068,
+          "max_s": 0.101
+        }
+      }
+    },
+    "S04": {
+      "logical_sha256": [
+        "2d3294e9a6943b09d48c633e74863428b07750c3079f0944c2114d1b08a8ed5c"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.279,
+          "max_s": 20.361
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.252,
+          "max_s": 5.337
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.069,
+          "max_s": 0.099
+        }
+      }
+    },
+    "S05": {
+      "logical_sha256": [
+        "63049a37d00494c718773a5b22d758fcc39562f250a2553e0ca41d7cf6b3b8f2"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.282,
+          "max_s": 20.352
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.245,
+          "max_s": 5.317
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.072,
+          "max_s": 0.1
+        }
+      }
+    },
+    "S06": {
+      "logical_sha256": [
+        "537bc95b98db6130f759c957f1f267a5c75c3b691338cbf10f1f30867066a012"
+      ],
+      "clocks": {
+        "1x": {
+          "count": 10,
+          "min_s": 20.285,
+          "max_s": 20.352
+        },
+        "4x": {
+          "count": 10,
+          "min_s": 5.245,
+          "max_s": 5.33
+        },
+        "instant": {
+          "count": 10,
+          "min_s": 0.073,
+          "max_s": 0.098
+        }
+      }
+    }
+  },
+  "errors": [],
+  "not_run": [
+    "V01",
+    "V02 slow viewer",
+    "V02 pause/step",
+    "V03",
+    "V04",
+    "V05",
+    "V06 independent setup"
+  ]
+}

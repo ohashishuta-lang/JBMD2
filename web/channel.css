@@ -1,0 +1,232 @@
+.ch-panel {
+  margin: 16px 18px;
+  padding: 17px;
+  --ch-blue: #91c6ff;
+  --ch-amber: #f3b67f;
+}
+.ch-panel .ch-effect {
+  flex: 1;
+  color: #bbd8f4;
+  font-size: 12px;
+}
+.ch-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 26vw, 380px);
+  gap: 22px;
+  margin-top: 15px;
+}
+.ch-body > div {
+  min-width: 0;
+}
+.ch-body p {
+  margin: 0 0 10px;
+}
+.ch-side {
+  border-left: 1px solid var(--border);
+  padding-left: 22px;
+}
+.ch-side h3 {
+  color: var(--pale);
+  font-weight: 600;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+.ch-side h3:nth-of-type(2) {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.ch-side p {
+  margin-bottom: 5px;
+}
+.ch-side p b {
+  color: var(--ch-blue);
+}
+.ch-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.ch-stats b {
+  display: block;
+  margin-top: 4px;
+  font: 600 15px var(--mono);
+  color: var(--pale);
+}
+.ch-plot {
+  position: relative;
+  --ch-left: 85px;
+  --ch-right: 66px;
+}
+.ch-strict {
+  color: var(--ch-blue);
+}
+.ch-last {
+  color: var(--ch-amber);
+}
+.ch-split {
+  color: #8cd6c1;
+}
+.ch-line {
+  display: grid;
+  grid-template-columns: var(--ch-left) minmax(0, 1fr) var(--ch-right);
+  align-items: center;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.ch-line svg {
+  display: block;
+  width: 100%;
+  height: 23px;
+  background-color: #10151a;
+  background-image: linear-gradient(to right, #303944 1px, transparent 1px);
+  background-size: 16.66667% 100%;
+  fill: currentColor;
+  fill-opacity: 0.82;
+}
+.ch-line b {
+  font: 600 13px var(--mono);
+  text-align: right;
+}
+.ch-ticks {
+  position: relative;
+  height: 14px;
+  color: var(--muted);
+  margin: 0 var(--ch-right) 0 var(--ch-left);
+  font: 10px/14px var(--mono);
+}
+.ch-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.ch-ticks span:first-child {
+  transform: none;
+}
+.ch-ticks span:last-child {
+  transform: translateX(-100%);
+}
+.ch-hit {
+  position: absolute;
+  inset: 0 var(--ch-right) 19px var(--ch-left);
+}
+.ch-hit i {
+  position: absolute;
+  width: 1px;
+  top: 0;
+  bottom: 0;
+  background: white;
+  box-shadow: 0 0 3px #000;
+  pointer-events: none;
+}
+.ch-hit i::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  border: 4px solid transparent;
+  border-top-color: white;
+}
+.ch-hit input[type="range"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: crosshair;
+}
+.ch-hit input[type="range"]::-webkit-slider-thumb {
+  width: 1px;
+  border: 0;
+}
+.ch-hit input[type="range"]::-moz-range-thumb {
+  width: 1px;
+  border: 0;
+}
+.ch-hit:focus-within {
+  outline: 1px solid var(--cyan);
+  outline-offset: 2px;
+}
+.ch-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.ch-detail button:not(:last-child) {
+  width: 31px;
+  padding: 0;
+}
+.ch-detail strong {
+  font: 600 14px var(--mono);
+}
+.ch-versions {
+  display: flex;
+  flex: 1;
+  min-width: min(100%, 315px);
+  gap: 6px 15px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.ch-versions b {
+  font: 600 13px/18px var(--mono);
+}
+@media (max-width: 1020px) {
+  .ch-panel {
+    margin: 10px;
+  }
+  .ch-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ch-side {
+    border: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--border);
+  }
+  .ch-stats {
+    justify-content: start;
+    gap: 22px;
+  }
+}
+@media (max-width: 640px) {
+  .ch-panel {
+    padding: 12px;
+  }
+  .ch-panel .ch-effect {
+    flex: 1 0 100%;
+    order: 3;
+  }
+  .ch-line {
+    font-size: 11px;
+  }
+  .ch-line b {
+    font-size: 11px;
+  }
+  .ch-plot {
+    --ch-left: 65px;
+    --ch-right: 46px;
+  }
+  .ch-detail {
+    justify-content: space-between;
+  }
+  .ch-versions {
+    order: 3;
+    min-width: 100%;
+  }
+  .ch-detail button:last-child {
+    margin-left: auto;
+  }
+  .ch-stats {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .ch-stats b {
+    font-size: 13px;
+  }
+}

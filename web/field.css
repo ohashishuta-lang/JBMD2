@@ -1,0 +1,43 @@
+.lf-canvas canvas:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -3px;
+}
+.lf-world .map-tools button.lf-north {
+  display: grid;
+  padding: 5px 0;
+  gap: 2px;
+  color: #c2d6e3;
+  font: 10px var(--mono);
+}
+.lf-world .lf-camera button:nth-child(4) {
+  margin-left: 3px;
+  border-left: 1px solid #47515b;
+}
+.lf-world .lf-camera button:last-child {
+  margin-left: 0;
+  border-left: none;
+}
+.lf-world .lf-camera button:nth-child(n + 4)[aria-pressed="true"] {
+  background: #1a2834;
+  color: #a6d4fe;
+}
+/* Use the map width, not the screen width, in the multi-pane layout. */
+@container (max-width: 570px) {
+  .lf-world .lf-hud button {
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+}
+@container (max-width: 450px) {
+  .lf-world .lf-hud svg {
+    display: none;
+  }
+  .lf-world .lf-hud button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .lf-world .map-tools button.lf-north {
+    gap: 0;
+    padding: 3px 0;
+  }
+}

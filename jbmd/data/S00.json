@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "S00",
+  "title": "通常配信",
+  "description": "全9通が発行の1秒後に到着します。T-07は13秒に区画Bへ移り、15秒に表示を終了します。",
+  "end": 20,
+  "messages": [
+    {"id": "T-12", "rev": 1, "zone": "A", "seq": 1, "sent": 0, "arrivals": [1]},
+    {"id": "T-23", "rev": 1, "zone": "B", "seq": 2, "sent": 1, "arrivals": [2]},
+    {"id": "T-23", "rev": 2, "zone": "C", "seq": 3, "sent": 3, "arrivals": [4]},
+    {"id": "T-12", "rev": 2, "zone": "B", "seq": 4, "sent": 5, "arrivals": [6]},
+    {"id": "T-23", "rev": 3, "zone": "D", "seq": 5, "sent": 7, "arrivals": [8]},
+    {"id": "T-12", "rev": 3, "zone": "C", "seq": 6, "sent": 8, "arrivals": [9]},
+    {"id": "T-07", "rev": 1, "zone": "A", "seq": 7, "sent": 10, "arrivals": [11]},
+    {"id": "T-07", "rev": 2, "zone": "B", "seq": 8, "sent": 12, "arrivals": [13]},
+    {"id": "T-07", "rev": 3, "zone": null, "seq": 9, "sent": 14, "arrivals": [15]}
+  ]
+}

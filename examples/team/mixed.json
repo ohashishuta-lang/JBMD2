@@ -1,0 +1,15 @@
+{
+  "schema": "jbmd-scenario/1",
+  "profile": "slow",
+  "seed": 247,
+  "events": [
+    {
+      "round": 1,
+      "kind": "blackout"
+    },
+    {
+      "round": 2,
+      "kind": "outage"
+    }
+  ]
+}
