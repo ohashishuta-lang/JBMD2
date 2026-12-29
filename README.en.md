@@ -27,6 +27,16 @@ The [example](examples/compare.mjs) invokes the application's TypeScript simulat
 
 These examples use seed 247. The second row uses the [baseline](examples/team/baseline.json). The [demo](examples/team/query-drill.json) has a different third round with no reply. The delay model is synthetic. The simulation pauses while you choose, so the timing measures events inside the exercise.
 
+## What can you investigate?
+
+| Question | Example view | Project |
+|---|---|---|
+| What flight path did the simulated interceptor follow? | Interactive 3D flight replay | [THAAD-Simulation](https://github.com/YehiaGewily/THAAD-Simulation/blob/c7fa0586c27f78fd57fce6f2aedf05f76a8f2c5d/README.md) |
+| What was the status of each installation at the end? | After-action report | [Iron Veil](https://github.com/dsouzajoy/iron-veil/blob/d74711c26a9129e63b82fa172fd11727d0d7e2a0/README.md) |
+| Why could one teammate see a track while the next could not? | Three synchronized views showing which report reached each desk and when | [JBMD2](docs/team.md) |
+
+These are selected examples from each project's documentation. In JBMD2, a reply received at 29 seconds cannot appear in the decision desk’s view at 27 seconds. You can rewind to the handoff, change just that choice and see whether it would have changed the outcome.
+
 ## Run the interactive replay
 
 From the repository root, use Python 3.11. The web UI and map data are bundled. The first installation requires access to Python packages.
