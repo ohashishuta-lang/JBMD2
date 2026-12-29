@@ -230,3 +230,9 @@
     font-size: 13px;
   }
 }
+
+@media (max-width: 640px) {
+  html[lang="en"] .ch-plot {
+    --ch-left: 73px;
+  }
+}

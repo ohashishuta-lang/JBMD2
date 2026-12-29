@@ -1,3 +1,5 @@
+import { tr } from "./i18n.ts";
+import { LanguageSwitch } from "./LanguageSwitch";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { SeatReplay } from "./seatReplay";
 import { DebriefPanel } from "./debriefPanel";
@@ -39,7 +41,7 @@ const pad = (v: number) => String(v).padStart(2, "0");
 const stamp = (v: number) =>
   pad(Math.floor(v / 60)) + ":" + pad(Math.floor(v % 60));
 const ver = (p: { rev: number } | null | undefined) =>
-  p ? "v" + p.rev : "未着";
+  p ? "v" + p.rev : tr("未着", "Missing");
 const keyMatch = /^#desk-([a-f0-9-]{36})-(receive|review)$/.exec(location.hash);
 type Link = { id: string; role: Role };
 export const seatLink: Link | null = keyMatch
@@ -66,33 +68,39 @@ function Evidence({ snap }: { snap: Snapshot }) {
     <div className="td-evidence">
       <div className="td-sub">
         <Glyph name="signal" />
-        {rec ? "採用した報告" : "受け取った報告"}
+        {rec
+          ? tr("採用した報告", "Accepted report")
+          : tr("受け取った報告", "Received report")}
         <span className="filler" />
         <b>{snap.id}</b>
       </div>
       <div className="td-readings">
         <span>
-          報告の版<strong>{ver(p)}</strong>
+          {tr("報告の版", "Version")}
+          <strong>{ver(p)}</strong>
         </span>
         <span>
-          発信時刻<strong>{p ? stamp(p.sent) : "—"}</strong>
+          {tr("発信時刻", "Sent")}
+          <strong>{p ? stamp(p.sent) : "—"}</strong>
         </span>
         <span>
-          経過<strong>{p ? snap.at - p.sent + " 秒" : "—"}</strong>
+          {tr("経過", "Age")}
+          <strong>{p ? snap.at - p.sent + tr(" 秒", " s") : "—"}</strong>
         </span>
       </div>
       {rec ? (
         <>
           <div className="td-sub">
-            受信履歴 <small>新しい順</small>
+            {tr("受信履歴", "Report history")}{" "}
+            <small>{tr("新しい順", "Newest first")}</small>
           </div>
           {snap.messages.length ? (
             <>
               <div className="td-msg">
-                <span>版</span>
-                <span>発信</span>
-                <span>受信</span>
-                <span>遅延</span>
+                <span>{tr("版", "Ver.")}</span>
+                <span>{tr("発信", "Sent")}</span>
+                <span>{tr("受信", "Received")}</span>
+                <span>{tr("遅延", "Delay")}</span>
               </div>
               {snap.messages
                 .slice()
@@ -102,33 +110,53 @@ function Evidence({ snap }: { snap: Snapshot }) {
                     <b>v{m.rev}</b>
                     <span>{stamp(m.sent)}</span>
                     <span>{stamp(m.at)}</span>
-                    <span>{m.at - m.sent} 秒</span>
+                    <span>
+                      {m.at - m.sent}
+                      {tr(" 秒", " s")}
+                    </span>
                   </div>
                 ))}
             </>
           ) : (
-            <p>まだ報告が届いていません。</p>
+            <p>
+              {tr("まだ報告が届いていません。", "No reports have arrived yet.")}
+            </p>
           )}
         </>
       ) : (
         <div className="td-check" data-ok={snap.valid}>
           <b>
             {snap.valid
-              ? "発信元の版と一致"
+              ? tr("発信元の版と一致", "Matches the source")
               : p
-                ? "発信元に新しい版あり"
-                : "報告なし"}
+                ? tr("発信元に新しい版あり", "Source has a newer report")
+                : tr("報告なし", "No report")}
           </b>
           <p>
             {snap.lookup === "missing"
-              ? "照会から1秒。期限までに応答が届きませんでした。"
+              ? tr(
+                  "照会から1秒。期限までに応答が届きませんでした。",
+                  "One second elapsed. No reply arrived by the deadline.",
+                )
               : snap.lookup === "arrived"
-                ? "照会から1秒で届いた写しです。"
+                ? tr(
+                    "照会から1秒で届いた写しです。",
+                    "The reply arrived one second after the request.",
+                  )
                 : snap.lookup === "legacy"
-                  ? "旧版の照会で即時に取得した写しです。"
+                  ? tr(
+                      "旧版の照会で即時に取得した写しです。",
+                      "This legacy request returned an immediate reply.",
+                    )
                   : p
-                    ? "受信席から転送された写しです。"
-                    : "受信席が報告を保留しました。"}
+                    ? tr(
+                        "受信席から転送された写しです。",
+                        "The receiving desk forwarded this report.",
+                      )
+                    : tr(
+                        "受信席が報告を保留しました。",
+                        "The receiving desk withheld the report.",
+                      )}
           </p>
         </div>
       )}
@@ -148,13 +176,26 @@ function Decision({
     actions: Action[] = rec ? ["relay", "query", "defer"] : ["approve", "hold"];
   return (
     <div className="td-decision">
-      <h2>{rec ? "確認席に何を伝えますか？" : "この報告で進めますか？"}</h2>
+      <h2>
+        {rec
+          ? tr("確認席に何を伝えますか？", "What will you pass on?")
+          : tr("この報告で進めますか？", "Proceed with this report?")}
+      </h2>
       <p>
         {rec
-          ? "今の版を渡すか、最新版を照会します。確認席で使えるのは1秒後の期限までに届いた報告だけです。"
+          ? tr(
+              "今の版を渡すか、最新版を照会します。確認席で使えるのは1秒後の期限までに届いた報告だけです。",
+              "Forward your copy or request an update. The decision desk can only use reports that arrive within one second.",
+            )
           : snap.valid
-            ? "確認すると模擬機 B が登場します。見送ると A だけが飛行します。"
-            : "最新版と照合できないため、今回は見送りです。次の場面で別の伝達方法を試せます。"}
+            ? tr(
+                "確認すると模擬機 B が登場します。見送ると A だけが飛行します。",
+                "Confirm to add aircraft B. Hold to let A fly alone.",
+              )
+            : tr(
+                "最新版と照合できないため、今回は見送りです。次の場面で別の伝達方法を試せます。",
+                "You cannot verify the latest report. Choose Hold, then try another approach next round.",
+              )}
       </p>
       {actions.map((a) => (
         <button
@@ -241,11 +282,15 @@ export function Seat({ link }: { link: Link }) {
       <header>
         <div className="bar">
           <Mark />
-          <b>合同演習　/　{roleNames[link.role]}</b>
+          <b>
+            {tr("合同演習　/　", "Team exercise / ")}
+            {roleNames[link.role]}
+          </b>
           <span className="filler" />
+          <LanguageSwitch />
           <span className="network" data-on={live}>
             <i />
-            {live ? "同期中" : "接続待ち"}
+            {live ? tr("同期中", "Synced") : tr("接続待ち", "Connecting")}
           </span>
         </div>
       </header>
@@ -281,17 +326,26 @@ export function Seat({ link }: { link: Link }) {
               <Glyph name="diagram" size={34} />
               <h1>
                 {!live
-                  ? "統制席に接続中"
+                  ? tr("統制席に接続中", "Connecting to the control desk")
                   : snap?.done
-                    ? "全3場面が終了しました"
-                    : "次の担当を待っています"}
+                    ? tr("全3場面が終了しました", "All three rounds complete")
+                    : tr("次の担当を待っています", "Waiting for your turn")}
               </h1>
               <p>
                 {!live
-                  ? "同じブラウザで統制席の「合同演習」を開いてください。"
+                  ? tr(
+                      "同じブラウザで統制席の「合同演習」を開いてください。",
+                      "Open Team exercise at the control desk in this browser.",
+                    )
                   : snap?.done
-                    ? "統制席で結果を確認できます。"
-                    : "担当の順番になると報告が表示されます。"}
+                    ? tr(
+                        "統制席で結果を確認できます。",
+                        "Review results at the control desk.",
+                      )
+                    : tr(
+                        "担当の順番になると報告が表示されます。",
+                        "Your reports will appear when it is your turn.",
+                      )}
               </p>
             </div>
           )}
@@ -315,7 +369,7 @@ function Log({
     <div className="td-log">
       <div className="td-sub">
         <Glyph name="history" />
-        判断の記録
+        {tr("判断の記録", "Decision log")}
         <span className="filler" />
         <small>{n} / 6</small>
       </div>
@@ -334,22 +388,22 @@ function Log({
                 {done
                   ? outcome(r)
                   : r.i === Math.floor(n / 2)
-                    ? "進行中"
-                    : "待機"}
+                    ? tr("進行中", "Active")
+                    : tr("待機", "Waiting")}
               </span>
             </div>
             <div>
               <small>{stamp(r.t)}</small>
-              {r.send ? labels[r.send] : "受信席"}
+              {r.send ? labels[r.send] : tr("受信席", "Receiving desk")}
               {r.send && r.submitted
                 ? " · " + ver(r.submitted)
                 : r.query
-                  ? " · 期限切れ"
+                  ? tr(" · 期限切れ", " · Timed out")
                   : ""}
             </div>
             <div>
               <small>{stamp(r.t + 1)}</small>
-              {r.review ? labels[r.review] : "確認席"}
+              {r.review ? labels[r.review] : tr("確認席", "Decision desk")}
             </div>
           </button>
         );
@@ -391,9 +445,16 @@ function Chart({
   return (
     <div className="td-chart">
       <div className="td-sub">
-        高度の変化 <small>相対値</small>
+        {tr("高度の変化", "Altitude")} <small>{tr("相対値", "Relative")}</small>
       </div>
-      <svg viewBox="0 0 300 100" role="img" aria-label="選択した場面の模擬高度">
+      <svg
+        viewBox="0 0 300 100"
+        role="img"
+        aria-label={tr(
+          "選択した場面の模擬高度",
+          "Simulated altitude in the selected round",
+        )}
+      >
         {[16, 56, 96].map((y) => (
           <path key={y} d={"M0 " + y + "h300"} stroke="#36414c" />
         ))}
@@ -412,10 +473,10 @@ function Chart({
       <button onClick={() => seek(round.min?.at ?? start + 8)}>
         <Glyph name="inspect" />
         {round.hit !== null
-          ? "接触時刻へ"
+          ? tr("接触時刻へ", "Jump to contact")
           : round.min
-            ? "最接近へ"
-            : "判断直後へ"}
+            ? tr("最接近へ", "Closest approach")
+            : tr("判断直後へ", "After decision")}
       </button>
     </div>
   );
@@ -425,45 +486,76 @@ function Summary({ r }: { r: Round }) {
     <div className="td-summary">
       <div className="td-sub">
         <Glyph name="inspect" />
-        {r.id} の結果
+        {r.id}
+        {tr(" の結果", " result")}
       </div>
       <strong>{outcome(r)}</strong>
       <p>
         {r.review === "hold"
           ? !r.submitted
             ? r.query
-              ? "確認の期限までに応答が届かなかったため、見送りになりました。"
-              : "報告が保留されたため、B は登場しません。"
+              ? tr(
+                  "確認の期限までに応答が届かなかったため、見送りになりました。",
+                  "No reply arrived by the deadline, so the decision desk had to hold.",
+                )
+              : tr(
+                  "報告が保留されたため、B は登場しません。",
+                  "The report was withheld, so B did not join.",
+                )
             : r.valid
-              ? "報告は一致。確認席が見送りを選択しました。"
-              : "提出版と発信版が異なり、B は登場しません。"
+              ? tr(
+                  "報告は一致。確認席が見送りを選択しました。",
+                  "The report matched. The decision desk chose to hold.",
+                )
+              : tr(
+                  "提出版と発信版が異なり、B は登場しません。",
+                  "The report differed from the source, so B did not join.",
+                )
           : r.hit !== null
-            ? "模擬機の組が演習上の接触範囲に入りました。"
-            : "2機は接触範囲の外を通過しました。"}
+            ? tr(
+                "模擬機の組が演習上の接触範囲に入りました。",
+                "The two aircraft came within the simulated contact range.",
+              )
+            : tr(
+                "2機は接触範囲の外を通過しました。",
+                "The two aircraft passed outside the contact range.",
+              )}
       </p>
       <dl>
         {[
-          ["受信版", ver(r.received)],
+          [tr("受信版", "Received"), ver(r.received)],
           [
-            "提出版",
-            r.submitted ? ver(r.submitted) : r.query ? "期限切れ" : "保留",
+            tr("提出版", "Submitted"),
+            r.submitted
+              ? ver(r.submitted)
+              : r.query
+                ? tr("期限切れ", "Timed out")
+                : tr("保留", "Withheld"),
           ],
           ...(r.query
             ? [
                 [
-                  "照会",
+                  tr("照会", "Request"),
                   r.query.at === null
-                    ? "応答なし"
+                    ? tr("応答なし", "No reply")
                     : r.query.wait === 0
-                      ? "即時（旧版）"
+                      ? tr("即時（旧版）", "Instant (legacy)")
                       : stamp(r.query.at) +
-                        (r.query.status === "late" ? " 遅着" : " 期限内"),
+                        (r.query.status === "late"
+                          ? tr(" 遅着", " late")
+                          : tr(" 期限内", " on time")),
                 ],
               ]
             : []),
-          ["発信版", ver(r.current)],
-          ["最接近", r.min ? r.min.at.toFixed(2) + " 秒" : "—"],
-          ["間隔（相対値）", r.min ? r.min.distance.toFixed(2) : "—"],
+          [tr("発信版", "Source"), ver(r.current)],
+          [
+            tr("最接近", "Closest approach"),
+            r.min ? r.min.at.toFixed(2) + tr(" 秒", " s") : "—",
+          ],
+          [
+            tr("間隔（相対値）", "Separation (relative)"),
+            r.min ? r.min.distance.toFixed(2) : "—",
+          ],
         ].map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -492,13 +584,21 @@ function Comparison({
   );
   return (
     <div className="td-after">
-      <h2>判断と通信の振り返り</h2>
+      <h2>
+        {tr(
+          "判断と通信の振り返り",
+          "Compare decisions across channel conditions",
+        )}
+      </h2>
       <p>
-        同じシードと教官イベントで、届いた版をそのまま渡し、最新版のときだけ進めた場合と比較します。行を選ぶと、自分の判断直後に戻ります。
+        {tr(
+          "同じシードと教官イベントで、届いた版をそのまま渡し、最新版のときだけ進めた場合と比較します。行を選ぶと、自分の判断直後に戻ります。",
+          "Compare your run with three channel settings using the same seed and instructor events. In each comparison, the first desk forwards its report and the second proceeds only if it matches. Select a row to replay your decision.",
+        )}
       </p>
       <div className="td-line">
-        <span>場面</span>
-        <span>今回の判断</span>
+        <span>{tr("場面", "Round")}</span>
+        <span>{tr("今回の判断", "Your run")}</span>
         {keys.map((k) => (
           <span key={k}>{profiles[k].label}</span>
         ))}
@@ -528,12 +628,16 @@ function Instructor({
     <details className="td-instructor">
       <summary>
         <Glyph name="edit" />
-        教官イベント <small>{session.events?.length ?? 0} / 3</small>
+        {tr("教官イベント", "Instructor events")}{" "}
+        <small>{session.events?.length ?? 0} / 3</small>
         <Glyph name="down" size={13} />
       </summary>
       <div className="td-events">
         <p>
-          場面ごとに1件選ぶと即時に設定されます。照会遅延は3秒後に到着、照会停止は応答なし。通常回線の遮断は次の場面から指定できます。照会は別回線です。
+          {tr(
+            "場面ごとに1件選ぶと即時に設定されます。照会遅延は3秒後に到着、照会停止は応答なし。通常回線の遮断は次の場面から指定できます。照会は別回線です。",
+            "Choose one event per round. Changes apply immediately. A delayed reply takes 3 seconds. “No reply” blocks the response. The main channel can go offline from the next round. Update requests use a separate channel.",
+          )}
         </p>
         {[0, 1, 2].map((round) => {
           const entry = session.events?.find((e) => e.round === round);
@@ -542,9 +646,12 @@ function Instructor({
             (step === round * 2 && entry?.kind === "blackout");
           return (
             <label key={round}>
-              <b>第{round + 1}場面</b>
+              <b>{tr(`第${round + 1}場面`, `Round ${round + 1}`)}</b>
               <select
-                aria-label={"第" + (round + 1) + "場面のイベント"}
+                aria-label={tr(
+                  `第${round + 1}場面のイベント`,
+                  `Round ${round + 1} event`,
+                )}
                 value={entry?.kind ?? ""}
                 disabled={locked}
                 onChange={(e) =>
@@ -554,7 +661,7 @@ function Instructor({
                   )
                 }
               >
-                <option value="">指定なし</option>
+                <option value="">{tr("指定なし", "None")}</option>
                 {Object.entries(eventLabels).map(([kind, text]) => (
                   <option
                     key={kind}
@@ -566,9 +673,18 @@ function Instructor({
                 ))}
               </select>
               <small>
-                {locked ? "確定済み" : entry ? "設定済み" : "設定可"}
+                {locked
+                  ? tr("確定済み", "Locked")
+                  : entry
+                    ? tr("設定済み", "Set")
+                    : tr("設定可", "Editable")}
                 {entry &&
-                  (entry.step ? " · 手順" + entry.step + "の後" : " · 開始時")}
+                  (entry.step
+                    ? tr(
+                        ` · 手順${entry.step}の後`,
+                        ` · after step ${entry.step}`,
+                      )
+                    : tr(" · 開始時", " · at start"))}
               </small>
             </label>
           );
@@ -586,7 +702,11 @@ export function Team({ enabled }: { enabled: boolean }) {
   const [play, start] = useState(false),
     [speed, rate] = useState(1),
     [full, fill] = useState(false),
-    [message, notify] = useState("");
+    [message, setMessage] = useState<(() => string) | null>(null);
+  // Render the notice in the current language even if a desk changes language mid-round.
+  function notify(text: (() => string) | null) {
+    setMessage(() => text);
+  }
   const [resume, remember] = useState(false),
     [modal, settings] = useState(false),
     [seed, setSeed] = useState("247"),
@@ -645,13 +765,18 @@ export function Team({ enabled }: { enabled: boolean }) {
     at(now);
     pick(Math.min(2, Math.floor(now / 20)) * 2);
     fill(false);
-    notify("");
+    notify(null);
     if (saveLocal)
       try {
         localStorage.setItem(storage, JSON.stringify(record(next)));
         remember(true);
       } catch {
-        notify("ブラウザに記録できません。JSONを保存してください。");
+        notify(() =>
+          tr(
+            "ブラウザに記録できません。JSONを保存してください。",
+            "Browser storage is unavailable. Save the JSON file instead.",
+          ),
+        );
       }
   }
   function decide(step: number, who: Role, a: Action) {
@@ -669,8 +794,11 @@ export function Team({ enabled }: { enabled: boolean }) {
         start(true);
       }
     } catch {
-      notify(
-        "入力は反映されませんでした。現在の担当と報告を確認してください。",
+      notify(() =>
+        tr(
+          "入力は反映されませんでした。現在の担当と報告を確認してください。",
+          "Action rejected. Check the active desk and report.",
+        ),
       );
     }
   }
@@ -794,9 +922,16 @@ export function Team({ enabled }: { enabled: boolean }) {
       const x = restoreTeam(raw);
       baseline(null);
       replace(x, x.actions.length === 6 ? 10 : clock[x.actions.length]);
-      notify("記録を再計算して照合しました。");
+      notify(() =>
+        tr("記録を再計算して照合しました。", "Record verified by replay."),
+      );
     } catch {
-      notify("合同演習の記録を読み込めません。形式と内容を確認してください。");
+      notify(() =>
+        tr(
+          "合同演習の記録を読み込めません。形式と内容を確認してください。",
+          "Cannot load the team exercise record. Check its format and contents.",
+        ),
+      );
     }
   }
   function reset() {
@@ -810,8 +945,11 @@ export function Team({ enabled }: { enabled: boolean }) {
     const x = example(s);
     baseline(null);
     replace(x, 10);
-    notify(
-      "操作例を表示中。届いた版を転送し、一致したときだけ確認した記録です。",
+    notify(() =>
+      tr(
+        "操作例を表示中。届いた版を転送し、一致したときだけ確認した記録です。",
+        "Example replay. The first desk forwarded each report. The second proceeded only when it matched the source.",
+      ),
     );
     start(true);
   }
@@ -829,9 +967,16 @@ export function Team({ enabled }: { enabled: boolean }) {
     <section className="lf td-shell">
       <div className="td-top">
         <span className="scenario-id">TEAM</span>
-        <h1>{demo ? "合同演習　／　照会の比較デモ" : "合同演習"}</h1>
+        <h1>
+          {demo
+            ? tr("合同演習　／　照会の比較デモ", "Team exercise / Request demo")
+            : tr("合同演習", "Team exercise")}
+        </h1>
         <small>
-          {p.label}　·　シード {s.seed}
+          {s.events?.length ? tr("基本回線　", "Base link · ") : ""}
+          {p.label}
+          {tr("　·　シード ", " · Seed ")}
+          {s.seed}
         </small>
         <span className="filler" />
         {prior && (
@@ -842,12 +987,12 @@ export function Team({ enabled }: { enabled: boolean }) {
             }}
           >
             <Glyph name="back" />
-            前回に戻す
+            {tr("前回に戻す", "Restore previous run")}
           </button>
         )}
         <button onClick={reset}>
           <Glyph name="edit" />
-          条件・再開
+          {tr("条件・再開", "Settings & resume")}
         </button>
         <button
           onClick={() => {
@@ -858,18 +1003,20 @@ export function Team({ enabled }: { enabled: boolean }) {
           aria-pressed={separate}
         >
           <Glyph name="diagram" />
-          {separate ? "1画面に戻す" : "席を分ける"}
+          {separate
+            ? tr("1画面に戻す", "Single window")
+            : tr("席を分ける", "Split desks")}
         </button>
         <button
           onClick={() => save(s)}
           disabled={waiting || (!n && !s.events?.length)}
         >
           <Glyph name="file" />
-          記録を保存
+          {tr("記録を保存", "Save record")}
         </button>
         <input
           type="file"
-          aria-label="合同演習JSON"
+          aria-label={tr("合同演習JSON", "Team exercise JSON")}
           hidden
           ref={upload}
           accept=".json,application/json"
@@ -878,13 +1025,20 @@ export function Team({ enabled }: { enabled: boolean }) {
             e.target.value = "";
             if (!f) return;
             if (f.size > 32768) {
-              notify("32 KB以内の記録を指定してください。");
+              notify(() =>
+                tr(
+                  "32 KB以内の記録を指定してください。",
+                  "Choose a record no larger than 32 KB.",
+                ),
+              );
               return;
             }
             try {
               load(await f.text());
             } catch {
-              notify("ファイルを開けません。");
+              notify(() =>
+                tr("ファイルを開けません。", "Cannot open the file."),
+              );
             }
           }}
         />
@@ -892,8 +1046,10 @@ export function Team({ enabled }: { enabled: boolean }) {
       <div className="td-tools" ref={workspace}>
         {s.legacy ? (
           <span className="td-legacy">
-            v0.9
-            互換再生　·　照会は即時。新しい条件は「条件・再開」から始めてください。
+            {tr(
+              "v0.9 互換再生　·　照会は即時。新しい条件は「条件・再開」から始めてください。",
+              "v0.9 legacy replay · Replies are instant. Choose Settings & resume to start a new exercise.",
+            )}
           </span>
         ) : (
           !done &&
@@ -906,16 +1062,24 @@ export function Team({ enabled }: { enabled: boolean }) {
                   const next = inject(s, round, kind);
                   replace(next, time);
                   if (play) start(true);
-                  notify(
-                    "第" +
-                      (round + 1) +
-                      "場面の" +
-                      (kind
-                        ? "設定を「" + eventLabels[kind] + "」に変更しました。"
-                        : "イベントを解除しました。"),
+                  notify(() =>
+                    kind
+                      ? tr(
+                          `第${round + 1}場面の設定を「${eventLabels[kind]}」に変更しました。`,
+                          `Round ${round + 1} now uses “${eventLabels[kind]}”.`,
+                        )
+                      : tr(
+                          `第${round + 1}場面のイベントを解除しました。`,
+                          `Removed the event from round ${round + 1}.`,
+                        ),
                   );
                 } catch {
-                  notify("手順が進みました。現在の場面を確認してください。");
+                  notify(() =>
+                    tr(
+                      "手順が進みました。現在の場面を確認してください。",
+                      "The exercise has advanced. Check the current round.",
+                    ),
+                  );
                 }
               }}
             />
@@ -925,7 +1089,7 @@ export function Team({ enabled }: { enabled: boolean }) {
           <div className="td-modes">
             <button aria-pressed={!triple} onClick={() => compareSeats(false)}>
               <Glyph name="map" />
-              全体地図
+              {tr("全体地図", "Full map")}
             </button>
             <button
               aria-pressed={triple}
@@ -936,7 +1100,7 @@ export function Team({ enabled }: { enabled: boolean }) {
               }}
             >
               <Glyph name="layers" />
-              3席同時再生
+              {tr("3席同時再生", "Three-desk replay")}
             </button>
             <button
               onClick={() => {
@@ -946,7 +1110,7 @@ export function Team({ enabled }: { enabled: boolean }) {
               }}
             >
               <Glyph name="file" />
-              自動レポートへ
+              {tr("自動レポートへ", "Debrief")}
             </button>
           </div>
         )}
@@ -955,12 +1119,15 @@ export function Team({ enabled }: { enabled: boolean }) {
             className="primary"
             onClick={() => {
               replace(restart(s), 6, false);
-              notify(
-                "照会の比較を開始しました。各場面で「最新版を照会」を選んでください。",
+              notify(() =>
+                tr(
+                  "照会の比較を開始しました。各場面で「最新版を照会」を選んでください。",
+                  "Request demo started. Select “Request update” in each round.",
+                ),
               );
             }}
           >
-            自分で試す <Glyph name="go" size={13} />
+            {tr("自分で試す", "Try it yourself")} <Glyph name="go" size={13} />
           </button>
         )}
         <PackPanel
@@ -968,22 +1135,35 @@ export function Team({ enabled }: { enabled: boolean }) {
           onLoad={(x) => {
             baseline(null);
             replace(x, 6, false);
-            notify("シナリオパックを適用しました。第1場面から開始します。");
+            notify(() =>
+              tr(
+                "シナリオパックを適用しました。第1場面から開始します。",
+                "Scenario pack loaded. Starting at round 1.",
+              ),
+            );
           }}
         />
       </div>
       {message && (
         <div className="td-banner" role="status">
-          {message}
-          <button aria-label="通知を閉じる" onClick={() => notify("")}>
+          {message()}
+          <button
+            aria-label={tr("通知を閉じる", "Dismiss notice")}
+            onClick={() => notify(null)}
+          >
             <Glyph name="x" />
           </button>
         </div>
       )}
       {separate && (
         <div className="td-windows">
-          <b>統制席</b>
-          <span>同じブラウザで各席を開いてください。</span>
+          <b>{tr("統制席", "Control desk")}</b>
+          <span>
+            {tr(
+              "同じブラウザで各席を開いてください。",
+              "Open each desk in this browser.",
+            )}
+          </span>
           {roles.map((role, i) => (
             <a
               key={role}
@@ -994,7 +1174,10 @@ export function Team({ enabled }: { enabled: boolean }) {
               data-online={seen[i]}
             >
               <i />
-              {roleNames[role]}を開く ↗
+              {tr(
+                `${roleNames[role]}を開く ↗`,
+                `Open ${roleNames[role].toLowerCase()} ↗`,
+              )}
             </a>
           ))}
         </div>
@@ -1011,22 +1194,22 @@ export function Team({ enabled }: { enabled: boolean }) {
           <aside className="td-left">
             <div className="td-sub">
               <Glyph name="list" />
-              進行状況
+              {tr("進行状況", "Progress")}
               <span className="filler" />
-              <small>全3場面</small>
+              <small>{tr("全3場面", "3 rounds")}</small>
             </div>
             <div className="td-phase">
               <div className="td-round">
                 {done
-                  ? "振り返り"
-                  : "場面 " + pad((viewing ? active : pair) + 1)}
+                  ? tr("振り返り", "Debrief")
+                  : tr("場面 ", "Round ") + pad((viewing ? active : pair) + 1)}
                 <span>
                   {done
-                    ? "完了"
+                    ? tr("完了", "Complete")
                     : waiting
-                      ? "照会中"
+                      ? tr("照会中", "Pending")
                       : viewing
-                        ? "再生中"
+                        ? tr("再生中", "Playing")
                         : roleNames[role]}
                 </span>
               </div>
@@ -1040,19 +1223,34 @@ export function Team({ enabled }: { enabled: boolean }) {
               </div>
               <p>
                 {done
-                  ? "時刻を移動して判断と結果を比較できます。"
+                  ? tr(
+                      "時刻を移動して判断と結果を比較できます。",
+                      "Move the clock to compare decisions and outcomes.",
+                    )
                   : waiting
-                    ? "応答を待っています。確認の期限は1秒後です。"
+                    ? tr(
+                        "応答を待っています。確認の期限は1秒後です。",
+                        "Waiting for a reply. The decision is due in one second.",
+                      )
                     : viewing
-                      ? "判断後の模擬飛行を再生します。"
+                      ? tr(
+                          "判断後の模擬飛行を再生します。",
+                          "Replaying the flight after the decision.",
+                        )
                       : separate
-                        ? roleNames[role] + "の入力を待っています。"
-                        : "1画面で受信席と確認席を交代します。各席に届いた情報で判断してください。"}
+                        ? tr(
+                            `${roleNames[role]}の入力を待っています。`,
+                            `Waiting for the ${roleNames[role].toLowerCase()}.`,
+                          )
+                        : tr(
+                            "1画面で受信席と確認席を交代します。各席に届いた情報で判断してください。",
+                            "Take turns at the receiving and decision desks. Use only the reports available to each desk.",
+                          )}
               </p>
             </div>
             {waiting ? (
               <div className="td-pending" role="status">
-                発信元に照会中…
+                {tr("発信元に照会中…", "Requesting update…")}
                 <i />
               </div>
             ) : (
@@ -1061,26 +1259,35 @@ export function Team({ enabled }: { enabled: boolean }) {
             <div className="td-profile">
               <div className="td-sub">
                 <Glyph name="signal" />
-                通信条件
+                {tr("通信条件", "Channel settings")}
               </div>
               <p>
-                発信間隔 2秒　·　遅延 {p.delay}
-                {p.jitter ? "〜" + (p.delay + p.jitter) : ""}秒<br />
-                欠落 {p.loss}%　·　重複 {p.duplicate}%
+                {tr("発信間隔 2秒　·　遅延 ", "Every 2 s · Delay ")}
+                {p.delay}
+                {p.jitter ? tr("〜", "–") + (p.delay + p.jitter) : ""}
+                {tr("秒", " s")}
+                <br />
+                {tr("欠落 ", "Loss ")}
+                {p.loss}
+                {tr("%　·　重複 ", "% · Duplicates ")}
+                {p.duplicate}%
                 <br />
                 {s.legacy ? (
-                  "照会は即時"
+                  tr("照会は即時", "Instant replies")
                 ) : (
                   <>
-                    照会の期限内到着 {queryRates[s.profile].onTime}%<br />
-                    応答なし {queryRates[s.profile].fail}%　·　イベント指定前
+                    {tr("照会の期限内到着 ", "On-time replies ")}
+                    {queryRates[s.profile].onTime}%<br />
+                    {tr("応答なし ", "No reply ")}
+                    {queryRates[s.profile].fail}
+                    {tr("%　·　イベント指定前", "% · Before events")}
                   </>
                 )}
               </p>
               {!n && (
                 <button onClick={sample}>
                   <Glyph name="play" />
-                  操作例を再生
+                  {tr("操作例を再生", "Play example")}
                 </button>
               )}
               {done && (
@@ -1091,25 +1298,29 @@ export function Team({ enabled }: { enabled: boolean }) {
                   }}
                 >
                   <Glyph name="rotate" />
-                  同じ条件で再挑戦
+                  {tr("同じ条件で再挑戦", "Retry same setup")}
                 </button>
               )}
             </div>
           </aside>
           <div className="td-center">
             <div className="td-strip">
-              <b>{viewing || separate ? "統制席" : roleNames[snap.role]}</b>
-              <span>／</span>
+              <b>
+                {viewing || separate
+                  ? tr("統制席", "Control desk")
+                  : roleNames[snap.role]}
+              </b>
+              <span>{tr("／", "/")}</span>
               <span>
                 {waiting
-                  ? "照会中"
+                  ? tr("照会中", "Pending")
                   : viewing
-                    ? "模擬航跡と受信記録"
+                    ? tr("模擬航跡と受信記録", "Flight and reports")
                     : separate
-                      ? "全体表示"
+                      ? tr("全体表示", "Overview")
                       : role === "receive"
-                        ? "受信記録のみ"
-                        : "提出された報告のみ"}
+                        ? tr("受信記録のみ", "Received reports only")
+                        : tr("提出された報告のみ", "Submitted report only")}
               </span>
               <span className="filler" />
               <code>
@@ -1132,7 +1343,11 @@ export function Team({ enabled }: { enabled: boolean }) {
               {viewing ? (
                 <>
                   <button
-                    aria-label={play ? "合同演習を停止" : "合同演習を再生"}
+                    aria-label={
+                      play
+                        ? tr("合同演習を停止", "Pause team exercise")
+                        : tr("合同演習を再生", "Play team exercise")
+                    }
                     onClick={() => {
                       if (time >= total) {
                         at(0);
@@ -1145,7 +1360,7 @@ export function Team({ enabled }: { enabled: boolean }) {
                   </button>
                   <select
                     value={speed}
-                    aria-label="合同演習の速度"
+                    aria-label={tr("合同演習の速度", "Team exercise speed")}
                     onChange={(e) => rate(Number(e.target.value))}
                   >
                     {[0.5, 1, 2, 4].map((v) => (
@@ -1159,13 +1374,13 @@ export function Team({ enabled }: { enabled: boolean }) {
                     min={0}
                     max={total}
                     step={0.05}
-                    aria-label="合同演習の時刻"
+                    aria-label={tr("合同演習の時刻", "Team exercise time")}
                     value={time}
                     onChange={(e) => seek(+e.target.value)}
                   />
                   {!done ? (
                     <button onClick={() => seek(clock[n])}>
-                      次の担当へ <Glyph name="go" />
+                      {tr("次の担当へ", "Next desk")} <Glyph name="go" />
                     </button>
                   ) : (
                     <button
@@ -1175,7 +1390,7 @@ export function Team({ enabled }: { enabled: boolean }) {
                         start(false);
                       }}
                     >
-                      先頭へ
+                      {tr("先頭へ", "Start")}
                     </button>
                   )}
                 </>
@@ -1184,11 +1399,16 @@ export function Team({ enabled }: { enabled: boolean }) {
                   <span>
                     <Glyph name="time" />
                     {waiting
-                      ? "確認期限まで待機中"
-                      : "判断待ち　·　演習時計を停止中"}
+                      ? tr("確認期限まで待機中", "Waiting for the deadline")
+                      : tr(
+                          "判断待ち　·　演習時計を停止中",
+                          "Your turn · Clock paused",
+                        )}
                   </span>
                   <span className="filler" />
-                  <small>受信　→　確認　→　再生</small>
+                  <small>
+                    {tr("受信　→　確認　→　再生", "Receive → Decide → Replay")}
+                  </small>
                 </>
               )}
             </div>
@@ -1202,7 +1422,9 @@ export function Team({ enabled }: { enabled: boolean }) {
                   <div className="td-branch">
                     {before && (
                       <p>
-                        前回　<b>{outcome(before[active])}</b>　／　今回　
+                        {tr("前回　", "Previous ")}
+                        <b>{outcome(before[active])}</b>
+                        {tr("　／　今回　", " / Now ")}
                         <b>{outcome(track)}</b>
                       </p>
                     )}
@@ -1210,14 +1432,16 @@ export function Team({ enabled }: { enabled: boolean }) {
                       onClick={() => {
                         baseline(s);
                         replace(restart(s, active), track.t, false);
-                        notify(
-                          track.id +
-                            " の受信から再開しました。以降の判断をやり直せます。",
+                        notify(() =>
+                          tr(
+                            `${track.id} の受信から再開しました。以降の判断をやり直せます。`,
+                            `Back at the receiving desk for ${track.id}. You can change this and later decisions.`,
+                          ),
                         );
                       }}
                     >
                       <Glyph name="diagram" />
-                      この場面からやり直す
+                      {tr("この場面からやり直す", "Retry this round")}
                     </button>
                   </div>
                 )}
@@ -1227,13 +1451,28 @@ export function Team({ enabled }: { enabled: boolean }) {
                 <Evidence snap={snap} />
                 {waiting ? (
                   <div className="td-decision">
-                    <h2>照会中</h2>
-                    <p>確認期限 {stamp(clock[n])} まで待機しています。</p>
+                    <h2>{tr("照会中", "Request pending")}</h2>
+                    <p>
+                      {tr(
+                        `確認期限 ${stamp(clock[n])} まで待機しています。`,
+                        `Waiting until the decision deadline at ${stamp(clock[n])}.`,
+                      )}
+                    </p>
                   </div>
                 ) : separate ? (
                   <div className="td-decision">
-                    <h2>{roleNames[role]}で操作してください</h2>
-                    <p>統制席で引き継ぐには「1画面に戻す」を選びます。</p>
+                    <h2>
+                      {tr(
+                        `${roleNames[role]}で操作してください`,
+                        `Continue at the ${roleNames[role].toLowerCase()}`,
+                      )}
+                    </h2>
+                    <p>
+                      {tr(
+                        "統制席で引き継ぐには「1画面に戻す」を選びます。",
+                        "Choose Single window to take over at the control desk.",
+                      )}
+                    </p>
                   </div>
                 ) : (
                   <Decision snap={snap} send={(a) => decide(n, role, a)} />
@@ -1252,13 +1491,16 @@ export function Team({ enabled }: { enabled: boolean }) {
             }
           >
             <Glyph name="back" />
-            再生画面に戻る
+            {tr("再生画面に戻る", "Back to replay")}
           </button>
         </div>
       )}
       {done && <Comparison s={s} rounds={rounds} inspect={inspect} />}
       <p className="lf-note">
-        3組の飛行は演習用の模擬データです。照会は演習用の別経路を使います。接触と間隔は相対単位で計算し、実際の迎撃性能を示しません。
+        {tr(
+          "3組の飛行は演習用の模擬データです。照会は演習用の別経路を使います。接触と間隔は相対単位で計算し、実際の迎撃性能を示しません。",
+          "All three flight pairs are simulated. Requests use a separate channel. Contact and separation use relative units and do not measure real interception performance.",
+        )}
       </p>
       <dialog
         className="td-modal"
@@ -1266,18 +1508,23 @@ export function Team({ enabled }: { enabled: boolean }) {
         onCancel={() => settings(false)}
       >
         <div className="td-sub">
-          <h2>合同演習の条件</h2>
+          <h2>{tr("合同演習の条件", "Team exercise settings")}</h2>
           <span className="filler" />
-          <button aria-label="閉じる" onClick={() => settings(false)}>
+          <button
+            aria-label={tr("閉じる", "Close")}
+            onClick={() => settings(false)}
+          >
             <Glyph name="x" />
           </button>
         </div>
         <p>
-          各場面の6秒後に受信席、7秒後に確認席が判断します。確認すると8秒後に模擬機
-          B が登場します。
+          {tr(
+            "各場面の6秒後に受信席、7秒後に確認席が判断します。確認すると8秒後に模擬機 B が登場します。",
+            "In each round the receiving desk acts at 6 seconds and the decision desk at 7 seconds. If confirmed, aircraft B joins at 8 seconds.",
+          )}
         </p>
         <label>
-          通信条件
+          {tr("通信条件", "Channel settings")}
           <select
             value={profile}
             onChange={(e) => setProfile(e.target.value as Profile)}
@@ -1290,7 +1537,7 @@ export function Team({ enabled }: { enabled: boolean }) {
           </select>
         </label>
         <label>
-          乱数シード
+          {tr("乱数シード", "Random seed")}
           <input
             type="number"
             min={1}
@@ -1300,7 +1547,10 @@ export function Team({ enabled }: { enabled: boolean }) {
           />
         </label>
         <p>
-          新しく始めると表示中の記録が入れ替わります。必要な記録は先に保存してください。
+          {tr(
+            "新しく始めると表示中の記録が入れ替わります。必要な記録は先に保存してください。",
+            "A new exercise replaces the current record. Save it first if you want to keep it.",
+          )}
         </p>
         <button
           className="primary"
@@ -1311,9 +1561,9 @@ export function Team({ enabled }: { enabled: boolean }) {
             settings(false);
           }}
         >
-          新しく始める
+          {tr("新しく始める", "Start new exercise")}
         </button>
-        <div className="td-sub">記録から再開</div>
+        <div className="td-sub">{tr("記録から再開", "Resume from record")}</div>
         <div className="td-actions">
           <button
             onClick={() => {
@@ -1321,7 +1571,7 @@ export function Team({ enabled }: { enabled: boolean }) {
               upload.current?.click();
             }}
           >
-            JSONを読み込む
+            {tr("JSONを読み込む", "Load JSON")}
           </button>
           <button
             disabled={!resume}
@@ -1330,11 +1580,16 @@ export function Team({ enabled }: { enabled: boolean }) {
               try {
                 load(localStorage.getItem(storage) || "");
               } catch {
-                notify("保存した記録を開けません。");
+                notify(() =>
+                  tr(
+                    "保存した記録を開けません。",
+                    "Cannot open the saved record.",
+                  ),
+                );
               }
             }}
           >
-            直近の記録に戻る
+            {tr("直近の記録に戻る", "Restore last record")}
           </button>
         </div>
       </dialog>

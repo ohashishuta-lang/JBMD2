@@ -21,6 +21,7 @@ const assert = require("node:assert/strict"),
     const errors = [];
     const setup = async () => {
       const p = await browser.newPage({
+        locale: "ja-JP",
         viewport: { width: 1440, height: 920 },
       });
       p.setDefaultTimeout(7000);

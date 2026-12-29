@@ -1,9 +1,51 @@
+import { tr } from "./i18n.ts";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { Mark } from "./icons";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { validate, stopAt, type Config } from "./experiment";
 export type PublicState = { time: number; speed: number; config: Config };
 type Info = { active: boolean; url: string; lan: boolean; remaining: number };
 type Entry = PublicState & { seq: number; age: number };
+const statusMessages = {
+  unreachable: () =>
+    tr(
+      "配信状態を取得できません。接続を確認してください。",
+      "Could not check sharing status. Check your connection.",
+    ),
+  ended: () => tr("配信が終了しました。", "Sharing has ended."),
+  retrying: () =>
+    tr("配信の更新に失敗。再接続中です。", "Update failed. Reconnecting…"),
+  changed: () =>
+    tr(
+      "配信状態が変わりました。接続を確認してください。",
+      "Sharing status changed. Check your connection.",
+    ),
+  copy: () =>
+    tr(
+      "表示されたコードを選択してコピーしてください。",
+      "Select and copy the code shown above.",
+    ),
+  waiting: () =>
+    tr(
+      "統制席の再生データを待っています。",
+      "Waiting for playback data from the control desk.",
+    ),
+  stalled: () =>
+    tr(
+      "統制席の更新が止まっています。",
+      "The control desk has stopped sending updates.",
+    ),
+  expired: () =>
+    tr(
+      "コードが無効か、配信が終了しました。",
+      "Invalid code or sharing has ended.",
+    ),
+  disconnected: () =>
+    tr(
+      "接続が切れました。再接続しています。",
+      "Connection lost. Reconnecting…",
+    ),
+};
 async function request<T>(
   path: string,
   post?: unknown,
@@ -37,7 +79,7 @@ export function Share({
 }) {
   const [info, update] = useState<Info | null>(null),
     [expanded, open] = useState(false),
-    [error, notice] = useState("");
+    [error, notice] = useState<keyof typeof statusMessages | "">("");
   const [session, setSession] = useState({ key: "", publisher: "" }),
     [busy, setBusy] = useState(false),
     [copied, copy] = useState(false);
@@ -57,7 +99,7 @@ export function Share({
       update(s);
       if (!s.active) setSession({ key: "", publisher: "" });
     } catch {
-      notice("配信状態を取得できません。接続を確認してください。");
+      notice("unreachable");
     }
   }, []);
   useEffect(() => {
@@ -81,8 +123,8 @@ export function Share({
       if (String(e) === "Error: 403") {
         setSession({ key: "", publisher: "" });
         void refresh();
-        notice("配信が終了しました。");
-      } else notice("配信の更新に失敗。再接続中です。");
+        notice("ended");
+      } else notice("retrying");
     }
   }, [publisher, refresh]);
   useEffect(() => {
@@ -153,7 +195,7 @@ export function Share({
         update(status);
       }
     } catch {
-      notice("配信状態が変わりました。接続を確認してください。");
+      notice("changed");
       void refresh();
     } finally {
       pending.current = false;
@@ -186,28 +228,40 @@ export function Share({
         {info?.active
           ? key
             ? enabled
-              ? "配信中"
-              : "配信休止中"
-            : "配信あり"
-          : "閲覧共有"}
+              ? tr("配信中", "Sharing")
+              : tr("配信休止中", "Paused")
+            : tr("配信あり", "Shared")
+          : tr("閲覧共有", "Share view")}
       </button>
       {expanded && (
         <div className="lf-pop">
           <div className="lf-flex">
-            <b>閲覧席への配信</b>
-            <button onClick={() => open(false)} aria-label="共有を閉じる">
-              閉じる
+            <b>{tr("閲覧席への配信", "Share with viewers")}</b>
+            <button
+              onClick={() => open(false)}
+              aria-label={tr("共有を閉じる", "Close sharing panel")}
+            >
+              {tr("閉じる", "Close")}
             </button>
           </div>
           {info && (
             <>
               <p>
                 {info.lan
-                  ? "隔離LAN用の閲覧ポートです。通信は暗号化されません。信頼できる閉じたネットワークでのみ利用してください。"
-                  : "このMac内で閲覧席を試せます。別PCへの配信は起動時にのみ有効化できます。"}
+                  ? tr(
+                      "隔離LAN用の閲覧ポートです。通信は暗号化されません。信頼できる閉じたネットワークでのみ利用してください。",
+                      "This viewer port is for an isolated LAN. Traffic is unencrypted. Use only on a trusted, isolated network.",
+                    )
+                  : tr(
+                      "このMac内で閲覧席を試せます。別PCへの配信は起動時にのみ有効化できます。",
+                      "Try the viewer on this computer. Sharing with other computers must be enabled at startup.",
+                    )}
               </p>
               <p>
-                共有するのは物理演習の数値条件と再生時計です。演習名や保存履歴は送信しません。別画面に移ると時計は一時停止し、配信は継続します。15分または更新停止から30秒で終了します。
+                {tr(
+                  "共有するのは物理演習の数値条件と再生時計です。演習名や保存履歴は送信しません。別画面に移ると時計は一時停止し、配信は継続します。15分または更新停止から30秒で終了します。",
+                  "Viewers receive Flight lab settings and the playback clock. Exercise names and saved history stay private. Switching panels pauses playback but keeps sharing active. Sharing ends after 15 minutes or 30 seconds without updates.",
+                )}
               </p>
               {info.active && (
                 <>
@@ -224,33 +278,42 @@ export function Share({
                               await navigator.clipboard.writeText(key);
                               copy(true);
                             } catch {
-                              notice(
-                                "表示されたコードを選択してコピーしてください。",
-                              );
+                              notice("copy");
                             }
                           }}
                         >
-                          {copied ? "コピー済" : "コピー"}
+                          {copied
+                            ? tr("コピー済", "Copied")
+                            : tr("コピー", "Copy")}
                         </button>
                       </div>
                       <p>
-                        閲覧コードを別に入力してください。残り約{" "}
-                        {Math.ceil(info.remaining / 60)} 分
+                        {tr(
+                          "閲覧コードを別に入力してください。残り約 ",
+                          "Enter the code separately. About ",
+                        )}
+                        {Math.ceil(info.remaining / 60)}
+                        {tr(" 分", " min remaining.")}
                       </p>
                     </>
                   ) : (
                     <p>
-                      別の画面から開始された配信です。ここではコードを再発行できません。
+                      {tr(
+                        "別の画面から開始された配信です。ここではコードを再発行できません。",
+                        "Sharing started in another window. You cannot reissue the code here.",
+                      )}
                     </p>
                   )}
                 </>
               )}
               <button className="primary" disabled={busy} onClick={change}>
-                {info.active ? "配信を停止" : "配信を開始"}
+                {info.active
+                  ? tr("配信を停止", "Stop sharing")
+                  : tr("配信を開始", "Start sharing")}
               </button>
             </>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{statusMessages[error]()}</p>}
         </div>
       )}
     </div>
@@ -264,7 +327,7 @@ export function Watch({
 }) {
   const [key, join] = useState(""),
     [input, edit] = useState(""),
-    [error, notify] = useState("");
+    [error, notify] = useState<keyof typeof statusMessages | "">("");
   const [state, setState] = useState<PublicState | null>(null);
   useEffect(() => {
     if (!key) return;
@@ -290,7 +353,7 @@ export function Watch({
         if (abort.signal.aborted) return;
         if ("waiting" in value) {
           invalidate();
-          notify("統制席の再生データを待っています。");
+          notify("waiting");
         } else if (value.seq >= seq) {
           if (
             !Number.isFinite(value.age) ||
@@ -305,7 +368,7 @@ export function Watch({
           cancelAnimationFrame(raf);
           if (value.age > 6) {
             invalidate();
-            notify("統制席の更新が止まっています。");
+            notify("stalled");
           } else {
             notify("");
             seq = value.seq;
@@ -327,11 +390,11 @@ export function Watch({
         if (abort.signal.aborted) return;
         invalidate();
         if (["Error: 403", "Error: 401"].includes(String(e))) {
-          notify("コードが無効か、配信が終了しました。");
+          notify("expired");
           join("");
           return;
         }
-        notify("接続が切れました。再接続しています。");
+        notify("disconnected");
       }
       if (!abort.signal.aborted) timer = window.setTimeout(poll, 850);
     }
@@ -347,8 +410,9 @@ export function Watch({
       <header>
         <div className="bar">
           <Mark />
-          <b>閲覧席</b>
+          <b>{tr("閲覧席", "Viewer")}</b>
           <span className="filler" />
+          <LanguageSwitch />
           {key && (
             <button
               onClick={() => {
@@ -357,13 +421,13 @@ export function Watch({
                 notify("");
               }}
             >
-              退出
+              {tr("退出", "Leave")}
             </button>
           )}
         </div>
       </header>
       <main className="page-mirror">
-        {error && <p role="status">{error}</p>}
+        {error && <p role="status">{statusMessages[error]()}</p>}
         {!key ? (
           <form
             className="lf-join"
@@ -374,10 +438,15 @@ export function Watch({
               notify("");
             }}
           >
-            <h1>演習に参加</h1>
-            <p>統制席の「閲覧共有」に表示されたコードを入力してください。</p>
+            <h1>{tr("演習に参加", "Join exercise")}</h1>
+            <p>
+              {tr(
+                "統制席の「閲覧共有」に表示されたコードを入力してください。",
+                "Enter the code shown under Share view at the control desk.",
+              )}
+            </p>
             <label>
-              閲覧コード
+              {tr("閲覧コード", "Viewer code")}
               <input
                 autoComplete="off"
                 spellCheck={false}
@@ -387,13 +456,13 @@ export function Watch({
               />
             </label>
             <button className="primary" disabled={!input.trim()}>
-              閲覧を開始
+              {tr("閲覧を開始", "Start viewing")}
             </button>
           </form>
         ) : state ? (
           children(state)
         ) : !error ? (
-          <p>配信を確認しています…</p>
+          <p>{tr("配信を確認しています…", "Checking connection…")}</p>
         ) : null}
       </main>
     </>

@@ -74,7 +74,7 @@ export function Mark() {
         />
       </svg>
       JBMD<span>2</span>
-      <small>v1.0.0</small>
+      <small>v1.1.0</small>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import { evaluate, type Injection, type Session } from "./team.ts";
 
 const schema = "jbmd-scenario/1";
@@ -6,7 +7,13 @@ export const packLimit = 4096;
 // A pack is an exercise setup. Never spread session objects or retain any
 // history, including the step at which an instructor made a change.
 export function packJSON(s: Session): string {
-  if (s.legacy) throw Error("旧版の照会条件はパックに保存できません。");
+  if (s.legacy)
+    throw Error(
+      tr(
+        "旧版の照会条件はパックに保存できません。",
+        "Legacy request settings cannot be saved as a pack.",
+      ),
+    );
   evaluate(s);
   const pack = {
     schema,
@@ -32,12 +39,22 @@ export function readPack(raw: string): Session {
     raw.length > packLimit ||
     new TextEncoder().encode(raw).length > packLimit
   )
-    throw Error("4 KB 以内のパックを選んでください。");
+    throw Error(
+      tr(
+        "4 KB 以内のパックを選んでください。",
+        "Choose a pack no larger than 4 KB.",
+      ),
+    );
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    throw Error("パックの JSON を読み取れません。");
+    throw Error(
+      tr(
+        "パックの JSON を読み取れません。",
+        "Cannot read the JSON in this pack.",
+      ),
+    );
   }
   if (
     !exact(data, ["schema", "profile", "seed", "events"]) ||
@@ -49,11 +66,19 @@ export function readPack(raw: string): Session {
     raw.split(":").length !== 5 + 2 * data.events.length
   )
     throw Error(
-      "合同演習のシナリオパック（jbmd-scenario/1）を選んでください。",
+      tr(
+        "合同演習のシナリオパック（jbmd-scenario/1）を選んでください。",
+        "Choose a team exercise scenario pack (jbmd-scenario/1).",
+      ),
     );
   const events = data.events.map((e): Injection => {
     if (!exact(e, ["round", "kind"]))
-      throw Error("教官イベントの項目を確認してください。");
+      throw Error(
+        tr(
+          "教官イベントの項目を確認してください。",
+          "Check the instructor event fields.",
+        ),
+      );
     return {
       round: e.round as number,
       kind: e.kind as Injection["kind"],
@@ -74,12 +99,16 @@ export function readPack(raw: string): Session {
 export const packExamples: { id: string; title: string; setup: Session }[] = [
   {
     id: "baseline",
-    title: "標準演習",
+    get title() {
+      return tr("標準演習", "Standard exercise");
+    },
     setup: { profile: "standard", seed: 247, actions: [] },
   },
   {
     id: "query-drill",
-    title: "照会の比較",
+    get title() {
+      return tr("照会の比較", "Request comparison");
+    },
     setup: {
       profile: "clear",
       seed: 247,
@@ -93,7 +122,9 @@ export const packExamples: { id: string; title: string; setup: Session }[] = [
   },
   {
     id: "mixed",
-    title: "複合障害",
+    get title() {
+      return tr("複合障害", "Multiple disruptions");
+    },
     setup: {
       profile: "slow",
       seed: 247,

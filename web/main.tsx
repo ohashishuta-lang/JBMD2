@@ -1,9 +1,11 @@
+import { language, subscribeLanguage, serverText, tr } from "./i18n.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MapControls, useMap } from "./japan";
 import { Chart, Frame, State } from "./chart";
 import { Suite, SuitePage } from "./suite";
-import { ReportTrace } from "./trace";
+import { LanguageSwitch } from "./LanguageSwitch";
+import { ReportTrace, decisionLabels } from "./trace";
 import "./ui.css";
 import { Flight } from "./flight";
 import { Lab, Viewer } from "./lab";
@@ -12,6 +14,7 @@ import { Mark, Glyph } from "./icons";
 import { SpaceWeather, UtcClock } from "./feeds";
 import "./console.css";
 import { Team, Seat, seatLink } from "./teamPanel";
+import "./i18n.css";
 
 type Example = { id: string; title: string; description: string; end: number };
 type Meta = {
@@ -34,30 +37,76 @@ type Server = {
   fault: string;
   instance: string;
 };
+// Store the facts returned by the server so switching language also updates
+// any comparison that is already visible.
+type CheckResult =
+  | { kind: "rerun"; id: string }
+  | { kind: "mismatch" | "blocked"; reasons: string[] }
+  | { kind: "match" }
+  | { kind: "different"; ticks: number[] };
+
+function checkMessage(result: CheckResult) {
+  switch (result.kind) {
+    case "rerun":
+      return tr(
+        `新しい試行 ${result.id} で全イベントが一致しました`,
+        `All events match in new run ${result.id}.`,
+      );
+    case "mismatch":
+      return (
+        result.reasons.map(serverText).join(tr("、", ", ")) ||
+        tr("再計算結果が不一致です", "Recomputed results differ.")
+      );
+    case "blocked":
+      return (
+        tr("比較不可　", "Cannot compare · ") +
+        result.reasons.map(serverText).join(tr("、", ", "))
+      );
+    case "match":
+      return tr("全イベント一致", "All events match.");
+    case "different":
+      return result.ticks.length
+        ? tr(
+            `受信状態が異なる時刻　${result.ticks.join("、")} 秒`,
+            `Receiver states differ at ${result.ticks.join(", ")} s.`,
+          )
+        : tr(
+            "状態は一致。イベント列に差があります",
+            "The states match, but the event sequences differ.",
+          );
+  }
+}
 const resultNames: Record<string, string> = {
-  running: "記録中",
-  incomplete: "未完了",
-  passed: "合格",
-  failed: "不合格",
-  example: "サンプル",
-};
-const decisions: Record<string, string> = {
-  apply: "採用",
-  stale: "旧版棄却",
-  duplicate: "重複",
+  get running() {
+    return tr("記録中", "Recording");
+  },
+  get incomplete() {
+    return tr("未完了", "Incomplete");
+  },
+  get passed() {
+    return tr("合格", "Pass");
+  },
+  get failed() {
+    return tr("不合格", "Fail");
+  },
+  get example() {
+    return tr("サンプル", "Sample");
+  },
 };
 const pad = (v: number) => String(v).padStart(2, "0");
 const at = (v: number) => "00:" + pad(v);
 const receiverLabel = (r: string) =>
   r === "strict"
-    ? "版管理あり"
+    ? tr("版管理あり", "Versioned")
     : r === "last"
-      ? "到着順（比較用）"
-      : "外部受信機";
+      ? tr("到着順（比較用）", "Arrival order (test)")
+      : tr("外部受信機", "External receiver");
 const transport = (s: Entry) =>
-  s.mode === "process" ? "別プロセス" : "メモリ";
+  s.mode === "process"
+    ? tr("別プロセス", "Separate processes")
+    : tr("メモリ", "In memory");
 const stamp = (s: string) =>
-  new Date(s).toLocaleString("ja-JP", {
+  new Date(s).toLocaleString(tr("ja-JP", "en-GB"), {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -66,7 +115,7 @@ const stamp = (s: string) =>
   });
 const entryText = (a: Entry) =>
   [a.case, receiverLabel(a.receiver), stamp(a.started), a.run.slice(0, 6)].join(
-    " ・ ",
+    tr(" ・ ", " · "),
   );
 async function api(path: string, post?: object) {
   const response = await fetch(
@@ -90,7 +139,11 @@ async function api(path: string, post?: object) {
 }
 function stateText(state: State, id: string) {
   let v = state[id];
-  return v ? (v.zone ? "区画 " + v.zone : "終了") + " · v" + v.rev : "—";
+  return v
+    ? (v.zone ? tr("区画 ", "Zone ") + v.zone : tr("終了", "Ended")) +
+        " · v" +
+        v.rev
+    : "—";
 }
 function Icon({ type }: { type: string }) {
   const d: Record<string, string> = {
@@ -138,7 +191,7 @@ function App() {
   const [history, setHistory] = useState(false);
   const [other, setOther] = useState("");
   const [factor, setFactor] = useState("none");
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState<CheckResult>();
   const selected = useRef("");
   const requests = useRef(0);
   const tail = useRef(true);
@@ -163,7 +216,7 @@ function App() {
     try {
       await task();
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setPending(false);
     }
@@ -189,7 +242,7 @@ function App() {
     setTrial(row);
     if (!refresh) {
       setOther("");
-      setResult("");
+      setResult(undefined);
       setPlaying(false);
       setReverse(false);
       tail.current = follow;
@@ -215,7 +268,7 @@ function App() {
     setReverse(false);
     setOther("");
     setTrial(row);
-    setResult("");
+    setResult(undefined);
     setTick(
       caseId === "S01" && receiver === "last"
         ? 18
@@ -249,7 +302,7 @@ function App() {
           if (selected.current) await openRun(selected.current, true, true);
           if (!s.active && s.suite?.status !== "running") await loadList();
         } catch (e) {
-          setError(String(e));
+          setError(e instanceof Error ? e.message : String(e));
         }
       };
       ws.onclose = () => {
@@ -296,7 +349,7 @@ function App() {
     if (!current) return;
     setPlaying(false);
     setOther("");
-    setResult("");
+    setResult(undefined);
     if (speed === 0.5) setSpeed(1);
     tail.current = true;
     const info = await api("runs", {
@@ -357,17 +410,17 @@ function App() {
     : speed;
   const heading = live
     ? active
-      ? "実行中"
-      : "一時停止"
+      ? tr("実行中", "Running")
+      : tr("一時停止", "Paused")
     : trial?.status === "running"
-      ? "未確定"
-      : resultNames[trial?.status ?? ""] || "準備中";
+      ? tr("未確定", "Unconfirmed")
+      : resultNames[trial?.status ?? ""] || tr("準備中", "Preparing");
   return (
     <>
       <header>
         <div className="bar">
           <Mark />
-          <nav aria-label="表示切替">
+          <nav aria-label={tr("表示切替", "Workspace")}>
             <button
               aria-pressed={panel === "lab"}
               onClick={() => {
@@ -376,7 +429,7 @@ function App() {
               }}
             >
               <Glyph name="lab" />
-              物理演習
+              {tr("物理演習", "Flight lab")}
             </button>
             <button
               aria-pressed={panel === "team"}
@@ -386,21 +439,21 @@ function App() {
               }}
             >
               <Glyph name="diagram" />
-              合同演習
+              {tr("合同演習", "Team exercise")}
             </button>
             <button
               aria-pressed={panel === "3d"}
               onClick={() => setPanel("3d")}
             >
               <Glyph name="globe" />
-              3Dビュー
+              {tr("3Dビュー", "3D replay")}
             </button>
             <button
               aria-pressed={panel === "run"}
               onClick={() => setPanel("run")}
             >
               <Glyph name="map" />
-              演習コンソール
+              {tr("演習コンソール", "Console")}
             </button>
             <button
               aria-pressed={panel === "suite"}
@@ -410,7 +463,8 @@ function App() {
               }}
             >
               <Glyph name="compare" />
-              比較試験{suiteRunning ? " · 実行中" : ""}
+              {tr("比較試験", "Test suite")}
+              {suiteRunning ? tr(" · 実行中", " · Running") : ""}
             </button>
             <button
               aria-pressed={panel === "city"}
@@ -420,17 +474,20 @@ function App() {
               }}
             >
               <Glyph name="city" />
-              都市ビュー
+              {tr("都市ビュー", "City")}
             </button>
           </nav>
           <span className="filler" />
+          <LanguageSwitch />
           <SpaceWeather />
           <span className="network" data-on={online}>
             <i />
-            {online ? "ローカル接続" : "再接続中"}
+            {online
+              ? tr("ローカル接続", "Local")
+              : tr("再接続中", "Reconnecting")}
           </span>
           <button
-            aria-label="試行履歴"
+            aria-label={tr("試行履歴", "History")}
             className="archive-open"
             onClick={() =>
               guard(async () => {
@@ -439,7 +496,7 @@ function App() {
               })
             }
           >
-            <Glyph name="history" /> <span>試行履歴</span>
+            <Glyph name="history" /> <span>{tr("試行履歴", "History")}</span>
           </button>
           <UtcClock />
         </div>
@@ -447,7 +504,10 @@ function App() {
       <main className={"page-" + panel}>
         {error && (
           <div className="warn" role="alert">
-            {error} <button onClick={() => setError("")}>閉じる</button>
+            {serverText(error)}{" "}
+            <button onClick={() => setError("")}>
+              {tr("閉じる", "Close")}
+            </button>
           </div>
         )}
         <Lab enabled={panel === "lab"} />
@@ -488,9 +548,9 @@ function App() {
             <section className="settings">
               <div className="selector">
                 <label>
-                  演習シナリオ
+                  {tr("演習シナリオ", "Scenario")}
                   <select
-                    aria-label="演習シナリオ"
+                    aria-label={tr("演習シナリオ", "Scenario")}
                     value={cid}
                     disabled={pending || locked}
                     onChange={(e) =>
@@ -499,15 +559,15 @@ function App() {
                   >
                     {cases.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.id}　{c.title}
+                        {c.id}　{serverText(c.title)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  受信ロジック
+                  {tr("受信ロジック", "Receiver")}
                   <select
-                    aria-label="受信ロジック"
+                    aria-label={tr("受信ロジック", "Receiver")}
                     value={current.receiver}
                     disabled={pending || locked}
                     onChange={(e) =>
@@ -529,28 +589,28 @@ function App() {
                 {live ? (
                   <>
                     <button disabled={pending} onClick={() => control("stop")}>
-                      中断
+                      {tr("中断", "Stop")}
                     </button>
                     <button
                       className="primary"
                       onClick={() => control("finish")}
                     >
                       <Icon type="end" />
-                      最後まで実行
+                      {tr("最後まで実行", "Run to end")}
                     </button>
                   </>
                 ) : suiteRunning ? (
                   <button onClick={() => setPanel("suite")}>
-                    比較試験を表示
+                    {tr("比較試験を表示", "View test suite")}
                   </button>
                 ) : server?.recomputing ? (
-                  <button disabled>再計算中…</button>
+                  <button disabled>{tr("再計算中…", "Recomputing…")}</button>
                 ) : server?.active ? (
                   <button
                     className="primary"
                     onClick={() => guard(() => openRun(server!.active!, true))}
                   >
-                    進行中の試行へ
+                    {tr("進行中の試行へ", "View active run")}
                   </button>
                 ) : (
                   <>
@@ -561,7 +621,7 @@ function App() {
                       onClick={() => guard(() => start("finish"))}
                     >
                       <Icon type="end" />
-                      一括実行
+                      {tr("一括実行", "Run instantly")}
                     </button>
                     <button
                       disabled={
@@ -573,7 +633,7 @@ function App() {
                       }
                     >
                       <Icon type="play" />
-                      演習開始
+                      {tr("演習開始", "Start run")}
                     </button>
                   </>
                 )}
@@ -582,9 +642,11 @@ function App() {
                 <span className="status" data-state={trial.status}>
                   {heading}
                 </span>
-                {sample ? "記録前のプレビュー" : current.run.slice(0, 8)}
+                {sample
+                  ? tr("記録前のプレビュー", "Preview · Unsaved")
+                  : current.run.slice(0, 8)}
                 <span className="divider" />
-                {current.scenario.description}
+                {serverText(current.scenario.description)}
               </div>
             </section>
             <div className={"dashboard " + (panel === "3d" ? "in3d" : "")}>
@@ -631,8 +693,8 @@ function App() {
                   {!live && (
                     <button
                       className="rewind"
-                      title="逆再生"
-                      aria-label="逆再生"
+                      title={tr("逆再生", "Play in reverse")}
+                      aria-label={tr("逆再生", "Play in reverse")}
                       aria-pressed={playing && reverse}
                       disabled={!max}
                       onClick={() => {
@@ -658,14 +720,14 @@ function App() {
                     </button>
                   )}
                   <button
-                    aria-label="先頭へ"
-                    title="先頭へ"
+                    aria-label={tr("先頭へ", "Go to start")}
+                    title={tr("先頭へ", "Go to start")}
                     onClick={() => go(0)}
                   >
                     <Icon type="reset" />
                   </button>
                   <button
-                    aria-label="1秒戻る"
+                    aria-label={tr("1秒戻る", "Back 1 second")}
                     disabled={cursor <= 0}
                     onClick={() =>
                       go(panel === "3d" && !live ? cursor - 1 : tick - 1)
@@ -675,13 +737,19 @@ function App() {
                   </button>
                   <button
                     className="round"
-                    aria-label={active ? "一時停止" : live ? "再開" : "再生"}
+                    aria-label={
+                      active
+                        ? tr("一時停止", "Pause")
+                        : live
+                          ? tr("再開", "Resume")
+                          : tr("再生", "Play")
+                    }
                     onClick={toggle}
                   >
                     <Icon type={active ? "pause" : "play"} />
                   </button>
                   <button
-                    aria-label="1秒進む"
+                    aria-label={tr("1秒進む", "Forward 1 second")}
                     disabled={live ? !!server?.speed : tick >= max}
                     onClick={() =>
                       live && tick === max
@@ -702,7 +770,7 @@ function App() {
                   </b>
                   <select
                     className="speed"
-                    aria-label="再生速度"
+                    aria-label={tr("再生速度", "Playback speed")}
                     value={clockSpeed}
                     onChange={(e) => {
                       setSpeed(+e.target.value);
@@ -716,23 +784,25 @@ function App() {
                   </select>
                   <span className="filler" />
                   {live && tick < max ? (
-                    <button onClick={() => go(max)}>最新へ</button>
+                    <button onClick={() => go(max)}>
+                      {tr("最新へ", "Go live")}
+                    </button>
                   ) : null}
                   <div className="legend">
                     <span>
                       <i />
-                      受信イベント
+                      {tr("受信イベント", "Arrival")}
                     </span>
                     <span>
                       <i />
-                      不一致
+                      {tr("不一致", "Mismatch")}
                     </span>
                   </div>
                 </div>
                 <div className="rail">
                   <input
                     type="range"
-                    aria-label="演習時刻"
+                    aria-label={tr("演習時刻", "Exercise time")}
                     min={0}
                     max={end}
                     step={panel === "3d" && !live ? 0.1 : 1}
@@ -747,7 +817,10 @@ function App() {
                       <button
                         key={f.tick}
                         className={"marker " + (f.errors.length ? "bad" : "")}
-                        aria-label={f.tick + "秒へ移動"}
+                        aria-label={tr(
+                          `${f.tick}秒へ移動`,
+                          `Jump to ${f.tick}s`,
+                        )}
                         style={{ left: f.tick * 5 + "%" }}
                         onClick={() => go(f.tick)}
                       />
@@ -773,22 +846,22 @@ function App() {
             <div className="lower">
               <section>
                 <h2>
-                  航跡の照合
+                  {tr("航跡の照合", "Track comparison")}
                   <span className={cur?.errors.length ? "fail" : "ok"}>
                     {!cur
-                      ? "待機中"
+                      ? tr("待機中", "Waiting")
                       : cur.errors.length
-                        ? "期待値と不一致"
-                        : "期待値と一致"}
+                        ? tr("期待値と不一致", "Unexpected")
+                        : tr("期待値と一致", "As expected")}
                   </span>
                 </h2>
                 <table>
                   <thead>
                     <tr>
-                      <th>航跡</th>
-                      <th>発信 A</th>
-                      <th>受信 B</th>
-                      <th>期待値</th>
+                      <th>{tr("航跡", "Track")}</th>
+                      <th>{tr("発信 A", "Source A")}</th>
+                      <th>{tr("受信 B", "Receiver B")}</th>
+                      <th>{tr("期待値", "Expected")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -832,30 +905,43 @@ function App() {
                         .map(
                           (k) =>
                             k +
-                            "　受信 " +
+                            tr("　受信 ", " · Received ") +
                             stateText(cur.state, k) +
-                            " ／ 期待 " +
+                            tr(" ／ 期待 ", " / Expected ") +
                             stateText(cur.expected.state, k),
                         )
-                        .join("、") || "報告の判定が期待値と異なります"
-                    : "発信と受信の差　" +
+                        .join(tr("、", ", ")) ||
+                      tr(
+                        "報告の判定が期待値と異なります",
+                        "The receiver decision differs from the expected result.",
+                      )
+                    : tr(
+                        "発信と受信の差　",
+                        "Source vs. receiver differences · ",
+                      ) +
                       changes +
-                      " 件　／　判定は受信側の期待値と照合"}
+                      tr(
+                        " 件　／　判定は受信側の期待値と照合",
+                        " · Decisions are checked against the expected receiver state.",
+                      )}
                 </p>
               </section>
               <section>
                 <h2>
-                  受信ログ<span className="count">{del.length} 件</span>
+                  {tr("受信ログ", "Arrival log")}
+                  <span className="count">
+                    {tr(`${del.length} 件`, String(del.length))}
+                  </span>
                 </h2>
                 <div className="scroll">
                   <table>
                     <thead>
                       <tr>
-                        <th>受信時刻</th>
-                        <th>航跡</th>
-                        <th>版</th>
-                        <th>遅延</th>
-                        <th>判定</th>
+                        <th>{tr("受信時刻", "Received")}</th>
+                        <th>{tr("航跡", "Track")}</th>
+                        <th>{tr("版", "Rev")}</th>
+                        <th>{tr("遅延", "Delay")}</th>
+                        <th>{tr("判定", "Decision")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -874,37 +960,51 @@ function App() {
                           <td>v{m.rev}</td>
                           <td>{m.at - m.sent} s</td>
                           <td className={m.action === "apply" ? "ok" : "amber"}>
-                            {decisions[m.action]}
+                            {decisionLabels[m.action]}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   {!del.length && (
-                    <p className="caption">まだ報告は届いていません。</p>
+                    <p className="caption">
+                      {tr(
+                        "まだ報告は届いていません。",
+                        "No reports have arrived yet.",
+                      )}
+                    </p>
                   )}
                 </div>
               </section>
             </div>
             <section className="report">
               <h2>
-                試行の検証{" "}
-                <span>{sample ? "サンプル表示" : current.run.slice(0, 8)}</span>
+                {tr("試行の検証", "Verify run")}{" "}
+                <span>
+                  {sample
+                    ? tr("サンプル表示", "Sample")
+                    : current.run.slice(0, 8)}
+                </span>
               </h2>
               <div className="row">
                 {sample ? (
                   <span>
-                    「演習開始」または「一括実行」で装置を起動し、試行を記録します。
+                    {tr(
+                      "「演習開始」または「一括実行」で装置を起動し、試行を記録します。",
+                      "Choose “Start run” or “Run instantly” to start both processes and record the run.",
+                    )}
                   </span>
                 ) : (
                   <>
                     {diff.length ? (
                       <button className="fail" onClick={() => go(diff[0].tick)}>
-                        最初の不一致　{at(diff[0].tick)}
+                        {tr("最初の不一致", "First mismatch")}　
+                        {at(diff[0].tick)}
                       </button>
                     ) : (
                       <span>
-                        記録済み {view.length} / {end + 1} 刻み
+                        {tr("記録済み", "Recorded")} {view.length} / {end + 1}{" "}
+                        {tr("刻み", "ticks")}
                       </span>
                     )}
                     <span className="filler" />
@@ -920,17 +1020,14 @@ function App() {
                           const r = await api("runs/" + id + "/recompute", {});
                           setResult(
                             r.same
-                              ? "新しい試行 " +
-                                  r.run.slice(0, 8) +
-                                  " で全イベントが一致しました"
-                              : r.reasons.join("、") ||
-                                  "再計算結果が不一致です",
+                              ? { kind: "rerun", id: r.run.slice(0, 8) }
+                              : { kind: "mismatch", reasons: r.reasons },
                           );
                           await loadList();
                         })
                       }
                     >
-                      再計算
+                      {tr("再計算", "Recompute")}
                     </button>
                     <a
                       className="button"
@@ -938,7 +1035,7 @@ function App() {
                       download
                     >
                       <Icon type="download" />
-                      記録を保存
+                      {tr("記録を保存", "Save record")}
                     </a>
                   </>
                 )}
@@ -946,14 +1043,16 @@ function App() {
               {allowCheck && (
                 <div className="row">
                   <select
-                    aria-label="比較対象"
+                    aria-label={tr("比較対象", "Compare with")}
                     value={other}
                     onChange={(e) => {
                       setOther(e.target.value);
-                      setResult("");
+                      setResult(undefined);
                     }}
                   >
-                    <option value="">別の試行を選択</option>
+                    <option value="">
+                      {tr("別の試行を選択", "Select another run")}
+                    </option>
                     {runs
                       .filter((a) => a.run !== id)
                       .map((a) => (
@@ -963,16 +1062,22 @@ function App() {
                       ))}
                   </select>
                   <select
-                    aria-label="変更する条件"
+                    aria-label={tr("変更する条件", "Variable")}
                     value={factor}
                     onChange={(e) => {
                       setFactor(e.target.value);
-                      setResult("");
+                      setResult(undefined);
                     }}
                   >
-                    <option value="none">同一条件</option>
-                    <option value="delay">配信遅延のみ</option>
-                    <option value="receiver">受信機のみ</option>
+                    <option value="none">
+                      {tr("同一条件", "Same conditions")}
+                    </option>
+                    <option value="delay">
+                      {tr("配信遅延のみ", "Delay only")}
+                    </option>
+                    <option value="receiver">
+                      {tr("受信機のみ", "Receiver only")}
+                    </option>
                   </select>
                   <button
                     disabled={!other || id === other}
@@ -987,32 +1092,36 @@ function App() {
                             factor,
                         );
                         setResult(
-                          r.comparable
-                            ? r.same
-                              ? "全イベント一致"
-                              : r.changed.length
-                                ? "受信状態が異なる時刻　" +
-                                  r.changed.join("、") +
-                                  " 秒"
-                                : "状態は一致。イベント列に差があります"
-                            : "比較不可　" + r.reasons.join("、"),
+                          !r.comparable
+                            ? { kind: "blocked", reasons: r.reasons }
+                            : r.same
+                              ? { kind: "match" }
+                              : { kind: "different", ticks: r.changed },
                         );
                       })
                     }
                   >
-                    比較する
+                    {tr("比較する", "Compare")}
                   </button>
                 </div>
               )}
-              {result && <p role="status">{result}</p>}
+              {result && <p role="status">{checkMessage(result)}</p>}
             </section>
           </>
         ) : (
-          <p>演習環境を読み込んでいます…</p>
+          <p>{tr("演習環境を読み込んでいます…", "Loading exercise…")}</p>
         )}
         <footer>
-          JBMD2　/　統合防空演習研究基盤{" "}
-          <span>架空演習　·　研究用プロトタイプ</span>
+          {tr(
+            "JBMD2　/　統合防空演習研究基盤",
+            "JBMD2 / Air defense exercise simulator",
+          )}{" "}
+          <span>
+            {tr(
+              "架空演習　·　研究用プロトタイプ",
+              "Fictional scenarios · Research prototype",
+            )}
+          </span>
         </footer>
       </main>
       {history && (
@@ -1020,15 +1129,21 @@ function App() {
           <section
             className="history"
             role="dialog"
-            aria-label="試行履歴"
+            aria-label={tr("試行履歴", "History")}
             onClick={(e) => e.stopPropagation()}
           >
             <h2>
-              試行履歴<button onClick={() => setHistory(false)}>閉じる</button>
+              {tr("試行履歴", "History")}
+              <button onClick={() => setHistory(false)}>
+                {tr("閉じる", "Close")}
+              </button>
             </h2>
             {!runs.length && (
               <p className="caption">
-                標準7事例の試行はまだありません。物理演習では「ファイル」から再生記録を保存できます。
+                {tr(
+                  "標準7事例の試行はまだありません。物理演習では「ファイル」から再生記録を保存できます。",
+                  "No runs yet for the seven standard cases. To save a Flight lab replay, open File.",
+                )}
               </p>
             )}
             {runs.map((a) => (
@@ -1048,7 +1163,7 @@ function App() {
                 <small>
                   {transport(a)}　
                   {a.status === "running" && server?.active !== a.run
-                    ? "未確定"
+                    ? tr("未確定", "Unconfirmed")
                     : resultNames[a.status]}
                 </small>
               </button>
@@ -1059,12 +1174,17 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  location.pathname === "/viewer" ? (
-    <Viewer />
-  ) : seatLink ? (
-    <Seat link={seatLink} />
-  ) : (
-    <App />
-  ),
-);
+// Keep the tree mounted when the operator changes language. In particular,
+// never replace the open session, its WebSocket or its current replay time.
+function ConsoleRoot() {
+  const locale = React.useSyncExternalStore(subscribeLanguage, language);
+  React.useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = "JBMD2 | " + tr("演習コンソール", "Exercise console");
+  }, [locale]);
+
+  if (location.pathname === "/viewer") return <Viewer />;
+  return seatLink ? <Seat link={seatLink} /> : <App />;
+}
+
+createRoot(document.getElementById("root")!).render(<ConsoleRoot />);

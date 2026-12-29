@@ -1,5 +1,6 @@
 // Separate, offline decision exercise. Times are checkpoints on a synthetic
 // clock. The only branches are inclusion/exclusion of pre-authored actors.
+import { tr } from "./i18n.ts";
 import {
   defaults,
   emit,
@@ -10,24 +11,64 @@ import {
 } from "./experiment.ts";
 import { encounter, closest } from "./encounter.ts";
 export const profiles = {
-  standard: { label: "標準", delay: 0, jitter: 2, loss: 8, duplicate: 15 },
-  slow: { label: "遅延・欠落", delay: 1, jitter: 4, loss: 25, duplicate: 15 },
-  clear: { label: "遅延なし", delay: 0, jitter: 0, loss: 0, duplicate: 0 },
+  standard: {
+    get label() {
+      return tr("標準", "Standard");
+    },
+    delay: 0,
+    jitter: 2,
+    loss: 8,
+    duplicate: 15,
+  },
+  slow: {
+    get label() {
+      return tr("遅延・欠落", "Delay & loss");
+    },
+    delay: 1,
+    jitter: 4,
+    loss: 25,
+    duplicate: 15,
+  },
+  clear: {
+    get label() {
+      return tr("遅延なし", "No delay");
+    },
+    delay: 0,
+    jitter: 0,
+    loss: 0,
+    duplicate: 0,
+  },
 };
 export type Profile = keyof typeof profiles;
 export type Role = "receive" | "review";
 export type Action = "relay" | "query" | "defer" | "approve" | "hold";
 export const labels: Record<Action, string> = {
-  relay: "受信版を送る",
-  query: "最新版を照会",
-  defer: "報告を保留",
-  approve: "確認して進める",
-  hold: "見送る",
+  get relay() {
+    return tr("受信版を送る", "Forward report");
+  },
+  get query() {
+    return tr("最新版を照会", "Request update");
+  },
+  get defer() {
+    return tr("報告を保留", "Withhold report");
+  },
+  get approve() {
+    return tr("確認して進める", "Confirm and proceed");
+  },
+  get hold() {
+    return tr("見送る", "Hold");
+  },
 };
 export const eventLabels = {
-  delay: "照会遅延",
-  outage: "照会停止",
-  blackout: "通常回線の遮断",
+  get delay() {
+    return tr("照会遅延", "Delayed reply");
+  },
+  get outage() {
+    return tr("照会停止", "No reply");
+  },
+  get blackout() {
+    return tr("通常回線の遮断", "Main channel offline");
+  },
 };
 export type Injection = {
   round: number;
@@ -67,13 +108,25 @@ function lookup(o: Options, i: number, t: number): Reply {
 }
 export type Session = Options & { actions: Action[] };
 export const initial: Session = { profile: "standard", seed: 247, actions: [] };
-export const roleNames = { receive: "受信席", review: "確認席" };
+export const roleNames = {
+  get receive() {
+    return tr("受信席", "Receiving desk");
+  },
+  get review() {
+    return tr("確認席", "Decision desk");
+  },
+};
 export const clock = [6, 7, 26, 27, 46, 47, 60];
 export const roleAt = (n: number): Role => (n % 2 === 0 ? "receive" : "review");
 function checkEvents(s: Session) {
   const events = s.events === undefined ? [] : s.events;
   const invalid = () => {
-    throw Error("教官イベントの場面・種類・追加時点を確認してください。");
+    throw Error(
+      tr(
+        "教官イベントの場面・種類・追加時点を確認してください。",
+        "Check the round, type and timing of each instructor event.",
+      ),
+    );
   };
   if (
     !Array.isArray(events) ||
@@ -120,7 +173,12 @@ export function inject(
     (step === round * 2 &&
       (kind === "blackout" || previous?.kind === "blackout"))
   )
-    throw Error("この場面の受信済みの報告は変更できません。");
+    throw Error(
+      tr(
+        "この場面の受信済みの報告は変更できません。",
+        "Reports already received in this round cannot be changed.",
+      ),
+    );
   const events = (s.events ?? []).filter((e) => e.round !== round);
   if (kind !== null) events.push({ round, kind, step });
   events.sort((a, b) => a.round - b.round);
@@ -135,7 +193,9 @@ export function restart(s: Session, round = 0): Session {
     round > 2 ||
     round * 2 > s.actions.length
   )
-    throw Error("開始場面を確認してください。");
+    throw Error(
+      tr("開始場面を確認してください。", "Choose a valid starting round."),
+    );
   // Later injections become pre-planned conditions when branching earlier.
   return {
     ...s,
@@ -219,7 +279,12 @@ export function evaluate(s: Session) {
     !Array.isArray(s.actions) ||
     s.actions.length > 6
   )
-    throw Error("合同演習の設定を確認してください。");
+    throw Error(
+      tr(
+        "合同演習の設定を確認してください。",
+        "Check the team exercise settings.",
+      ),
+    );
   checkEvents(s);
   const run = simulateTeam(
     s,
@@ -257,7 +322,12 @@ export function evaluate(s: Session) {
         (!["approve", "hold"].includes(review) ||
           (review === "approve" && !valid)))
     )
-      throw Error("担当または報告の版が不一致です。");
+      throw Error(
+        tr(
+          "担当または報告の版が不一致です。",
+          "The desk or report version does not match.",
+        ),
+      );
     const hit = run.contacts.find((x) => x.pair === i);
     const min = closest(run, i);
     return {
@@ -286,7 +356,12 @@ export function advance(
   action: Action,
 ): Session {
   if (step !== s.actions.length || step >= 6 || roleAt(step) !== role)
-    throw Error("この手順の入力はすでに終了しました。");
+    throw Error(
+      tr(
+        "この手順の入力はすでに終了しました。",
+        "This step is already complete.",
+      ),
+    );
   const next = { ...s, actions: [...s.actions, action] };
   evaluate(next);
   return next;
@@ -307,12 +382,12 @@ export function example(o: Options): Session {
 }
 export const outcome = (r: Round) =>
   !r.review
-    ? "未決定"
+    ? tr("未決定", "Pending")
     : r.review === "hold"
-      ? "見送り"
+      ? tr("見送り", "Hold")
       : r.hit !== null
-        ? "模擬接触"
-        : "すれ違い";
+        ? tr("模擬接触", "Simulated contact")
+        : tr("すれ違い", "Pass");
 export function record(s: Session) {
   const { run, rounds } = evaluate(s);
   return {
@@ -337,11 +412,14 @@ export function record(s: Session) {
   };
 }
 export function restoreTeam(raw: string): Session {
-  if (raw.length > 32768) throw Error("記録が大きすぎます。");
+  if (raw.length > 32768)
+    throw Error(tr("記録が大きすぎます。", "The record is too large."));
   const o = JSON.parse(raw);
   const legacy = o?.schema === "jbmd-team/1";
   if (!legacy && o?.schema !== "jbmd-team/2")
-    throw Error("合同演習の記録を選んでください。");
+    throw Error(
+      tr("合同演習の記録を選んでください。", "Choose a team exercise record."),
+    );
   const s: Session = {
     profile: o.profile,
     seed: o.seed,
@@ -362,7 +440,13 @@ export function restoreTeam(raw: string): Session {
           )
         : x,
     );
-  if (sorted(record(s)) !== sorted(o)) throw Error("再計算と一致しません。");
+  if (sorted(record(s)) !== sorted(o))
+    throw Error(
+      tr(
+        "再計算と一致しません。",
+        "The saved record does not match the replay.",
+      ),
+    );
   return s;
 }
 

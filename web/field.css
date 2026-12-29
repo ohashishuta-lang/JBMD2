@@ -41,3 +41,11 @@
     padding: 3px 0;
   }
 }
+
+/* On compact maps the credits move beneath the legend, so leave room
+   for both rows below the contact notification. */
+@container (max-width: 600px) {
+  html[lang="en"] .lf-world .lf-hit {
+    bottom: 76px;
+  }
+}

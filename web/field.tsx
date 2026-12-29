@@ -1,3 +1,4 @@
+import { tr, language } from "./i18n.ts";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -5,7 +6,7 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { relief, places } from "./relief";
-import { JapanMap, useMap } from "./japan";
+import { JapanMap, useMap, placeName } from "./japan";
 import { Glyph } from "./icons";
 import { craft, sizeCraft, worldPerPixel } from "./model";
 import { position, hz, type Run, type Point } from "./experiment";
@@ -35,10 +36,26 @@ export const tones = ["#ff8a64", "#64b9ff"];
 const up = new T.Vector3(0, 1, 0);
 const showsMotion = (view: View) => view === "統制" || view === "重ねる";
 const presets = [
-  ["斜め", "R", "初期視点に戻す"],
-  ["俯瞰", "N", "北を上に日本列島を表示"],
-  ["追従", "F", "選択した航跡に追従"],
+  ["斜め", "R", "Tilt", () => tr("初期視点に戻す", "Reset camera")],
+  [
+    "俯瞰",
+    "N",
+    "Top",
+    () => tr("北を上に日本列島を表示", "Show Japan with north up"),
+  ],
+  [
+    "追従",
+    "F",
+    "Follow",
+    () => tr("選択した航跡に追従", "Follow selected track"),
+  ],
 ] as const;
+const viewLabels: Record<View, string> = {
+  統制: "Control",
+  発信: "Source",
+  受信: "Receiver",
+  重ねる: "Overlay",
+};
 
 // Keep one segment buffer per body for the duration of the scene.
 function trail(color: string) {
@@ -124,7 +141,6 @@ function glyph(side: number, container: HTMLDivElement) {
   button.style.setProperty("--tone", color);
   button.className = "lf-marker";
   button.hidden = true;
-  button.title = "クリックで選択、ダブルクリックで追従";
   container.append(button);
   function hide() {
     if (button.hidden) return;
@@ -146,10 +162,6 @@ function mount(
   gl.setPixelRatio(Math.min(2, window.devicePixelRatio));
   const canvas = gl.domElement;
   canvas.tabIndex = 0;
-  canvas.setAttribute(
-    "aria-label",
-    "日本列島と模擬航跡。ドラッグで回転、Shiftとドラッグで移動、ホイールで拡大・縮小。Fで追従、Nで俯瞰、Rで初期視点",
-  );
   const scene = new T.Scene();
   scene.background = new T.Color(0x10171e);
   scene.fog = new T.Fog(0x10171e, 99, 201);
@@ -158,11 +170,10 @@ function mount(
   scene.add(light, new T.HemisphereLight(0xc2efff, 0x6686b3, 1.75));
   const camera = new T.PerspectiveCamera(35, 1, 0.15, 320);
   host.append(canvas);
-  const names = places.map(({ name, dir }) => {
+  const names = places.map(({ dir }) => {
     const el = document.createElement("span");
     el.className =
       "lf-place " + (dir === 0 ? "ocean" : dir < 0 ? "west" : "east");
-    el.textContent = name;
     el.hidden = true;
     host.append(el);
     return el;
@@ -175,6 +186,31 @@ function mount(
   controls.maxTargetRadius = 38;
   const glyphs = Array.from({ length: 6 }, (_, n) => glyph(n % 2, host));
   for (const g of glyphs) scene.add(g.group);
+
+  // The WebGL scene survives language changes, preserving the camera and
+  // playback position. Its DOM overlay is outside the React render tree.
+  let locale = language();
+  function localize() {
+    locale = language();
+    canvas.setAttribute(
+      "aria-label",
+      tr(
+        "日本列島と模擬航跡。ドラッグで回転、Shiftとドラッグで移動、ホイールで拡大・縮小。Fで追従、Nで俯瞰、Rで初期視点",
+        "Japan and simulated tracks. Drag to orbit, Shift-drag to pan, scroll to zoom. F to follow, N for top view, R to reset.",
+      ),
+    );
+    for (const g of glyphs) {
+      g.button.title = tr(
+        "クリックで選択、ダブルクリックで追従",
+        "Click to select, double-click to follow",
+      );
+    }
+    names.forEach((el, i) => {
+      el.textContent = placeName(places[i].name);
+      if (!places[i].dir) el.style.letterSpacing = tr("", ".09em");
+    });
+  }
+  localize();
   const pulses = Array.from(
     { length: 3 },
     () =>
@@ -393,7 +429,10 @@ function mount(
       labels.push({ x: left, y: top });
       g.button.hidden = false;
       g.button.textContent = track.id;
-      g.button.setAttribute("aria-label", track.id + " を追跡対象にする");
+      g.button.setAttribute(
+        "aria-label",
+        tr(`${track.id} を追跡対象にする`, `Select track ${track.id}`),
+      );
       g.button.setAttribute("aria-pressed", String(active));
       g.button.style.setProperty("--tone", color);
       g.button.style.transform =
@@ -402,7 +441,7 @@ function mount(
     });
     // Names are attached to the map, never to the flight telemetry. Keep
     // track buttons legible when labels meet during zoom, orbit or playback.
-    const placed: { x: number; y: number }[] = [];
+    const placed: { x: number; y: number; half: number }[] = [];
     names.forEach((el, i) => {
       el.hidden = true;
       if (!data.names) return;
@@ -410,23 +449,28 @@ function mount(
       const ndc = pos.clone().project(camera);
       const x = (w * (1 + ndc.x)) / 2,
         y = (h * (1 - ndc.y)) / 2;
-      const cx = x + dir * 18;
+      const half = locale === "en" ? (dir ? 28 : 47) : 18;
+      const cx = x + dir * half;
       if (
         ndc.z < -1 ||
         ndc.z > 1 ||
-        cx < 25 ||
-        cx > w - 25 ||
+        cx < half + 7 ||
+        cx > w - half - 7 ||
         y < 56 ||
         y > h - (w < 470 ? 70 : 39) ||
         (cx > w - 73 && y > h - 190) ||
         (!dir && w < 470) ||
         labels.some(
-          (l) => Math.abs(l.x + 24 - cx) < 53 && Math.abs(l.y + 11 - y) < 24,
+          (l) =>
+            Math.abs(l.x + 24 - cx) < 35 + half && Math.abs(l.y + 11 - y) < 24,
         ) ||
-        placed.some((p) => Math.abs(p.x - cx) < 53 && Math.abs(p.y - y) < 18)
+        placed.some(
+          (p) =>
+            Math.abs(p.x - cx) < p.half + half + 17 && Math.abs(p.y - y) < 18,
+        )
       )
         return;
-      placed.push({ x: cx, y });
+      placed.push({ x: cx, y, half });
       el.hidden = false;
       el.style.left = Math.round(x) + "px";
       el.style.top = Math.round(y) + "px";
@@ -477,6 +521,7 @@ function mount(
       schedule();
     },
     update(d: Data) {
+      if (language() !== locale) localize();
       const switchChannel = data.view !== d.view;
       data = d;
       // Do not paint a previous channel's frame under a new role's HUD.
@@ -511,11 +556,16 @@ function FlatMap() {
   return (
     <div className="lf-flat">
       {failed ? (
-        <span>日本地図を読み込めませんでした。</span>
+        <span>
+          {tr(
+            "日本地図を読み込めませんでした。",
+            "Could not load the map of Japan.",
+          )}
+        </span>
       ) : (
         <JapanMap
           {...map}
-          side="平面図"
+          side={tr("平面図", "Flat map")}
           standalone
           onMapError={() => setFailed(true)}
         >
@@ -601,7 +651,7 @@ export function Field(props: Props) {
       />
       {state === "loading" && (
         <div className="lf-cover" role="status">
-          日本地図を読み込み中…
+          {tr("日本地図を読み込み中…", "Loading Japan…")}
         </div>
       )}
       {error ? (
@@ -609,15 +659,18 @@ export function Field(props: Props) {
           <FlatMap />
           <div className="lf-cover lf-error" role="alert">
             {state === "map"
-              ? "3D地図を読み込めませんでした。"
-              : "3DにはWebGL 2が必要です。"}
+              ? tr(
+                  "3D地図を読み込めませんでした。",
+                  "Could not load the 3D map.",
+                )
+              : tr("3DにはWebGL 2が必要です。", "3D requires WebGL 2.")}
             <button
               onClick={() => {
                 angle("斜め");
                 status("loading");
               }}
             >
-              再試行
+              {tr("再試行", "Retry")}
             </button>
           </div>
         </>
@@ -632,42 +685,52 @@ export function Field(props: Props) {
                   aria-pressed={view === k}
                   onClick={() => setView(k)}
                 >
-                  {k}
+                  {tr(k, viewLabels[k])}
                 </button>
               ))}
             </div>
           )}
           <div className="lf-hud lf-camera">
-            {presets.map(([k, key, label]) => (
+            {presets.map(([k, key, english, label]) => (
               <button
                 key={k}
                 aria-keyshortcuts={key}
-                title={label + " (" + key + ")"}
+                title={label() + " (" + key + ")"}
                 aria-pressed={camera === k}
                 onClick={() => preset(k)}
               >
-                {k}
+                {tr(k, english)}
               </button>
             ))}
             <button onClick={() => showNames(!names)} aria-pressed={names}>
-              地名
+              {tr("地名", "Names")}
             </button>
             <button
               onClick={() => raise(!raised)}
               aria-pressed={raised}
-              title={raised ? "地図の起伏を平らにする" : "地図の起伏を表示"}
+              title={
+                raised
+                  ? tr("地図の起伏を平らにする", "Flatten terrain")
+                  : tr("地図の起伏を表示", "Show terrain relief")
+              }
             >
-              起伏
+              {tr("起伏", "Relief")}
             </button>
             <button onClick={() => show(!trails)} aria-pressed={trails}>
-              軌跡
+              {tr("軌跡", "Trails")}
             </button>
           </div>
           <div className="map-tools">
             <button
               className="lf-north"
-              title="北を上に日本列島を表示 (N)"
-              aria-label="北を上に日本列島を表示"
+              title={tr(
+                "北を上に日本列島を表示 (N)",
+                "Show Japan with north up (N)",
+              )}
+              aria-label={tr(
+                "北を上に日本列島を表示",
+                "Show Japan with north up",
+              )}
               onClick={() => preset("俯瞰")}
             >
               <svg
@@ -682,29 +745,33 @@ export function Field(props: Props) {
               <span>N</span>
             </button>
             <button
-              aria-label={props.full ? "パネルを表示" : "表示領域を拡大"}
-              title="パネルの表示切替"
+              aria-label={
+                props.full
+                  ? tr("パネルを表示", "Show panels")
+                  : tr("表示領域を拡大", "Expand map")
+              }
+              title={tr("パネルの表示切替", "Toggle panels")}
               onClick={props.maximize}
             >
               <Glyph name={props.full ? "shrink" : "expand"} />
             </button>
             <button
-              aria-label="演習空間を拡大"
-              title="拡大"
+              aria-label={tr("演習空間を拡大", "Zoom in on exercise")}
+              title={tr("拡大", "Zoom in")}
               onClick={() => ref.current?.zoom(0.79)}
             >
               <Glyph name="plus" />
             </button>
             <button
-              aria-label="演習空間を縮小"
-              title="縮小"
+              aria-label={tr("演習空間を縮小", "Zoom out of exercise")}
+              title={tr("縮小", "Zoom out")}
               onClick={() => ref.current?.zoom(1.27)}
             >
               <Glyph name="minus" />
             </button>
             <button
-              aria-label="演習空間の視点を戻す"
-              title="視点を戻す"
+              aria-label={tr("演習空間の視点を戻す", "Reset exercise view")}
+              title={tr("視点を戻す", "Reset view")}
               onClick={() => preset("斜め")}
             >
               <Glyph name="rotate" />
@@ -712,37 +779,42 @@ export function Field(props: Props) {
           </div>
           <div className="lf-scale">
             {camera === "追従" && (!focus || !props.sides[selected.side]) ? (
-              "対象の表示がないため広域表示"
+              tr("対象の表示がないため広域表示", "Wide view · track hidden")
             ) : view === "重ねる" ? (
               <>
                 <i className="solid-stroke" />
-                統制軌跡 <Glyph name="diamond" size={11} /> 受信位置
+                {tr("統制軌跡", "Flight path")}{" "}
+                <Glyph name="diamond" size={11} /> {tr("受信位置", "Received")}
               </>
             ) : view === "統制" ? (
-              "模擬航跡　模型は拡大表示"
+              tr("模擬航跡　模型は拡大表示", "Simulated · enlarged models")
             ) : (
-              "破線は報告の更新順"
+              tr("破線は報告の更新順", "Dashes show report order")
             )}
           </div>
           {props.sides.every(Boolean) && events.length > 0 && (
             <div className="lf-hit">
-              模擬接触　{events.at(-1)!.ids.join(" ／ ")}
+              {tr("模擬接触　", "Simulated contact ")}
+              {events.at(-1)!.ids.join(tr(" ／ ", " / "))}
             </div>
           )}
         </>
       )}
       <div className="view-id">
         <Glyph name="map" size={12} />
-        日本列島
+        {tr("日本列島", "Japan")}
         <span>
-          出典　
+          {tr("出典　", "Adapted from ")}
           <a
             href="https://maps.gsi.go.jp/development/ichiran.html"
             target="_blank"
             rel="noreferrer"
-            title="国土地理院「白地図」「陰影起伏図」を加工"
+            title={tr(
+              "国土地理院「白地図」「陰影起伏図」を加工",
+              "Adapted from GSI Japan blank and hillshade maps",
+            )}
           >
-            国土地理院
+            {tr("国土地理院", "GSI Japan")}
           </a>
           {!error && (
             <>
@@ -767,7 +839,7 @@ export function Field(props: Props) {
               </a>
             </>
           )}{" "}
-          を加工
+          {tr("を加工", "")}
         </span>
       </div>
     </div>

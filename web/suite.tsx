@@ -1,3 +1,4 @@
+import { serverText, tr } from "./i18n.ts";
 import React, { useRef, useState } from "react";
 
 type Row = {
@@ -28,14 +29,26 @@ type Verified = {
   failed_ticks: number[];
 };
 const names: Record<string, string> = {
-  passed: "合格",
-  failed: "不合格",
-  running: "記録中",
-  incomplete: "未完了",
-  skipped: "未実施",
+  get passed() {
+    return tr("合格", "Pass");
+  },
+  get failed() {
+    return tr("不合格", "Fail");
+  },
+  get running() {
+    return tr("記録中", "Recording");
+  },
+  get incomplete() {
+    return tr("未完了", "Incomplete");
+  },
+  get skipped() {
+    return tr("未実施", "Skipped");
+  },
 };
 const seconds = (ticks: number[]) =>
-  ticks.length ? ticks.join("・") + " 秒" : "なし";
+  ticks.length
+    ? ticks.join(tr("・", " · ")) + tr(" 秒", " s")
+    : tr("なし", "None");
 
 function VerifyZip() {
   const filePicker = useRef<HTMLInputElement>(null);
@@ -72,9 +85,12 @@ function VerifyZip() {
     <section className="report zip">
       <div className="row">
         <div>
-          <b>保存した試行を検証</b>
+          <b>{tr("保存した試行を検証", "Verify a saved run")}</b>
           <small>
-            「記録を保存」で取得したZIPをこの端末で照合します。履歴には追加しません。
+            {tr(
+              "「記録を保存」で取得したZIPをこの端末で照合します。履歴には追加しません。",
+              "Check a ZIP from “Save record” on this device. This will not add it to your history.",
+            )}
           </small>
         </div>
         <span className="filler" />
@@ -82,7 +98,7 @@ function VerifyZip() {
           type="file"
           hidden
           accept=".zip,application/zip"
-          aria-label="検証するZIP"
+          aria-label={tr("検証するZIP", "Run ZIP to verify")}
           ref={filePicker}
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -91,25 +107,30 @@ function VerifyZip() {
           }}
         />
         <button disabled={busy} onClick={() => filePicker.current?.click()}>
-          {busy ? "検証中…" : "ZIPを選択"}
+          {busy ? tr("検証中…", "Verifying…") : tr("ZIPを選択", "Choose ZIP")}
         </button>
       </div>
       {error && (
         <p role="alert">
-          <span className="fail">検証できません　{error}</span>
+          <span className="fail">
+            {tr("検証できません", "Verification failed")}　{serverText(error)}
+          </span>
         </p>
       )}
       {result && (
         <p role="status">
-          <strong className="ok">記録の整合性を確認</strong>
+          <strong className="ok">
+            {tr("記録の整合性を確認", "Record verified")}
+          </strong>
           {"　"}
           {result.case} / {result.receiver}　v{result.version}　{result.frames}
-          刻み　試行結果
+          {tr("刻み　試行結果", " ticks · Result")}
           <strong className={result.status === "failed" ? "fail" : ""}>
             {" "}
             {names[result.status]}
           </strong>
-          {"　"}不一致 {seconds(result.failed_ticks)}　ID{" "}
+          {"　"}
+          {tr("不一致", "Mismatch")} {seconds(result.failed_ticks)}　ID{" "}
           {result.run.slice(0, 8)}
         </p>
       )}
@@ -149,27 +170,36 @@ export function SuitePage({
   const ticks = Array.from({ length: 21 }, (_, i) => i);
   const done = report && !working;
   const header = !report
-    ? "未実行"
+    ? tr("未実行", "Not run")
     : working
-      ? "試験中"
+      ? tr("試験中", "Testing")
       : report.status === "incomplete"
-        ? "中断"
-        : "試験完了";
+        ? tr("中断", "Stopped")
+        : tr("試験完了", "Complete");
   return (
     <div className="qualification">
       <div className="qhead">
         <div>
-          <h1>受信機の比較試験</h1>
+          <h1>{tr("受信機の比較試験", "Receiver test suite")}</h1>
           <p>
-            同じ報告を「版管理あり」と「到着順」に送り、受信時の判断とその後の表示を1秒ごとに照合します。
+            {tr(
+              "同じ報告を「版管理あり」と「到着順」に送り、受信時の判断とその後の表示を1秒ごとに照合します。",
+              "Send identical reports to both receivers. Compare their decisions and displays second by second.",
+            )}
           </p>
         </div>
         <span className="filler" />
         {done && (
-          <button onClick={() => exportReport(report)}>集計を保存</button>
+          <button onClick={() => exportReport(report)}>
+            {tr("集計を保存", "Save summary")}
+          </button>
         )}
         <button className="primary" disabled={locked} onClick={start}>
-          {working ? "実行中…" : report ? "7事例を再試験" : "7事例を実行"}
+          {working
+            ? tr("実行中…", "Running…")
+            : report
+              ? tr("7事例を再試験", "Rerun 7 cases")
+              : tr("7事例を実行", "Run 7 cases")}
         </button>
       </div>
       <div className="dashboard matrix">
@@ -177,25 +207,29 @@ export function SuitePage({
           <b>
             {header}　{rows.length} / {report?.total ?? cases.length}
           </b>
-          <span className="ok">合格 {passed}</span>
-          <span className={bad.length ? "fail" : ""}>不合格 {bad.length}</span>
+          <span className="ok">
+            {tr("合格", "Pass")} {passed}
+          </span>
+          <span className={bad.length ? "fail" : ""}>
+            {tr("不合格", "Fail")} {bad.length}
+          </span>
           <span className="filler" />
           <div className="key">
-            <span>一致</span>
-            <span>判断の差</span>
-            <span>表示の差のみ</span>
+            <span>{tr("一致", "Match")}</span>
+            <span>{tr("判断の差", "Decision differs")}</span>
+            <span>{tr("表示の差のみ", "Display only")}</span>
           </div>
         </div>
         <div className="qgrid labels">
-          <span>シナリオ</span>
-          <span>版管理あり</span>
-          <span>到着順</span>
+          <span>{tr("シナリオ", "Scenario")}</span>
+          <span>{tr("版管理あり", "Versioned")}</span>
+          <span>{tr("到着順", "Arrival order")}</span>
           <div className="ticks">
             {ticks.map((t) => (
               <span key={t}>{t % 5 === 0 ? t + "s" : ""}</span>
             ))}
           </div>
-          <span>最初の不一致</span>
+          <span>{tr("最初の不一致", "First mismatch")}</span>
         </div>
         {cases.map((c) => {
           const row = rows.find((r) => r.case === c.id);
@@ -210,8 +244,10 @@ export function SuitePage({
               <button
                 aria-label={
                   c.id +
-                  (side === "baseline" ? " 版管理あり" : " 到着順") +
-                  " の記録"
+                  (side === "baseline"
+                    ? tr(" 版管理あり", " Versioned")
+                    : tr(" 到着順", " Arrival order")) +
+                  tr(" の記録", " run")
                 }
                 disabled={!run}
                 className={"verdict " + (status ?? "")}
@@ -225,7 +261,7 @@ export function SuitePage({
                   )
                 }
               >
-                {status ? names[status] : "待機"}
+                {status ? names[status] : tr("待機", "Ready")}
               </button>
             );
           };
@@ -237,7 +273,7 @@ export function SuitePage({
             >
               <div>
                 <code>{c.id}</code>
-                {c.title}
+                {serverText(c.title)}
               </div>
               {statusButton("baseline")}
               {statusButton("candidate")}
@@ -246,17 +282,17 @@ export function SuitePage({
                 role="img"
                 aria-label={
                   row?.changed
-                    ? "判断の差 " +
+                    ? tr("判断の差 ", "Decision differs at ") +
                       seconds(row.decision_ticks) +
-                      "、表示の差 " +
+                      tr("、表示の差 ", ", display differs at ") +
                       seconds(row.changed)
-                    : "比較前"
+                    : tr("比較前", "Awaiting comparison")
                 }
               >
                 {ticks.map((t) => (
                   <i
                     key={t}
-                    title={t + "秒"}
+                    title={t + tr("秒", "s")}
                     className={
                       !row?.changed
                         ? ""
@@ -275,10 +311,11 @@ export function SuitePage({
                     className="qjump"
                     onClick={() => open(row.candidate!, row.baseline, first)}
                   >
-                    {first}秒へ →
+                    {first}
+                    {tr("秒へ →", "s →")}
                   </button>
                 ) : row?.status === "incomplete" ? (
-                  "未完了"
+                  tr("未完了", "Incomplete")
                 ) : (
                   "—"
                 )}
@@ -289,29 +326,54 @@ export function SuitePage({
         <div className="insight">
           {report?.status === "incomplete" ? (
             <span className="fail">
-              {rows.find((r) => r.status === "incomplete")?.reason ||
-                "試験を完了できませんでした。装置と記録を確認してください。"}
+              {serverText(
+                rows.find((r) => r.status === "incomplete")?.reason ?? "",
+              ) ||
+                tr(
+                  "試験を完了できませんでした。装置と記録を確認してください。",
+                  "Could not finish the tests. Check the devices and logs.",
+                )}
             </span>
           ) : focus ? (
             <>
-              <strong>{focus.case}</strong>　判断の差は{" "}
-              {seconds(focus.decision_ticks)}。表示の差は{" "}
-              {focus.changed ? seconds(focus.changed) : "比較不可"}。
+              <strong>{focus.case}</strong>　
+              {tr("判断の差は", "Decision differences ·")}{" "}
+              {seconds(focus.decision_ticks)}
+              {tr("。表示の差は", ". Display differences ·")}{" "}
+              {focus.changed
+                ? seconds(focus.changed)
+                : tr("比較不可", "Unavailable")}
+              {tr("。", ". ")}
               {focus.case === "S01" &&
                 focus.decision_ticks[0] === 18 &&
-                "到着順で処理すると、遅れて届いた第2版が終了済みのT-07を復活させます。S06では終了前の巻き戻りも確認できます。"}
+                tr(
+                  "到着順で処理すると、遅れて届いた第2版が終了済みのT-07を復活させます。S06では終了前の巻き戻りも確認できます。",
+                  "The arrival-order receiver restored T-07 after it ended because revision 2 arrived late. See S06 for a rollback before a track ends.",
+                )}
             </>
           ) : working ? (
-            "基準と比較用の受信機を1組ずつ検査しています。"
+            tr(
+              "基準と比較用の受信機を1組ずつ検査しています。",
+              "Testing each case with both receivers.",
+            )
           ) : done ? (
-            "全事例の判定が一致しました。"
+            tr(
+              "全事例の判定が一致しました。",
+              "The receivers agreed in every case.",
+            )
           ) : (
-            "比較用の受信機は古い報告も採用します。S01とS06で誤りを検出できるか試してください。"
+            tr(
+              "比較用の受信機は古い報告も採用します。S01とS06で誤りを検出できるか試してください。",
+              "The arrival-order receiver accepts outdated reports. Run the suite to spot the errors in S01 and S06.",
+            )
           )}
         </div>
       </div>
       <p className="qnote">
-        1回の試験で最大14件の試行を保存します。結果のボタンから各記録を開けます。集計は次の比較試験またはサーバー終了まで保持します。
+        {tr(
+          "1回の試験で最大14件の試行を保存します。結果のボタンから各記録を開けます。集計は次の比較試験またはサーバー終了まで保持します。",
+          "Each suite saves up to 14 runs. Select a result to open its record. The summary stays available until the next suite starts or the server stops.",
+        )}
       </p>
       <VerifyZip />
     </div>

@@ -1,3 +1,4 @@
+import { language, tr } from "./i18n.ts";
 import React, { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -12,15 +13,26 @@ type Dataset = {
   buildings: [number, number[]][];
 };
 const bands = [
-  { floor: 0, label: "10 m 未満", color: "#577da3" },
+  {
+    floor: 0,
+    get label() {
+      return tr("10 m 未満", "Under 10 m");
+    },
+    color: "#577da3",
+  },
   { floor: 10, label: "10 – 20 m", color: "#609fc2" },
   { floor: 20, label: "20 – 30 m", color: "#64cfd2" },
   { floor: 30, label: "30 – 50 m", color: "#93e6c8" },
-  { floor: 50, label: "50 m 以上", color: "#f8c372" },
+  {
+    floor: 50,
+    get label() {
+      return tr("50 m 以上", "50 m and up");
+    },
+    color: "#f8c372",
+  },
 ];
-const views = { oblique: "斜め", top: "真上", low: "低角度" };
-type Preset = keyof typeof views;
-const fmt = (n: number) => n.toLocaleString("ja-JP");
+type Preset = "oblique" | "top" | "low";
+const fmt = (n: number) => n.toLocaleString(tr("ja-JP", "en-GB"));
 const label = (i: number) => "#" + String(i + 1).padStart(4, "0");
 
 function parseCity(data: Dataset) {
@@ -182,10 +194,6 @@ function mountCity(
   }
   try {
     canvas.tabIndex = 0;
-    canvas.setAttribute(
-      "aria-label",
-      "街区の3D表示。矢印で移動、Shiftと矢印で回転、プラスとマイナスで拡大縮小",
-    );
     host.append(canvas);
     const compass = host.querySelector<HTMLElement>(".city-compass")!;
     const marker = host.querySelector<HTMLElement>(".city-marker")!;
@@ -405,6 +413,11 @@ function mountCity(
 }
 
 function District({ city }: { city: CityData }) {
+  const views: Record<Preset, string> = {
+    oblique: tr("斜め", "Tilt"),
+    top: tr("真上", "Top"),
+    low: tr("低角度", "Low"),
+  };
   const { data, counts, blocks, bounds, median, highest } = city;
   const [selected, pick] = useState(-1);
   const [band, filter] = useState(-1);
@@ -427,6 +440,18 @@ function District({ city }: { city: CityData }) {
       setFlat(true);
     }
   }, [city, flat]);
+  const locale = language();
+  useEffect(() => {
+    const canvas = host.current?.querySelector("canvas");
+    if (!canvas) return;
+    canvas.setAttribute(
+      "aria-label",
+      tr(
+        "街区の3D表示。矢印で移動、Shiftと矢印で回転、プラスとマイナスで拡大縮小",
+        "3D district. Use the arrow keys to pan, Shift and arrows to rotate, and plus or minus to zoom.",
+      ),
+    );
+  }, [city, flat, locale]);
   useEffect(() => {
     scene.current?.paint(selected, band);
   }, [selected, band, flat]);
@@ -437,15 +462,21 @@ function District({ city }: { city: CityData }) {
       <div className="city-head">
         <div>
           <h1>
-            {data.title}
-            <span>中心市街地</span>
+            {tr(data.title, "Chuo Ward, Sapporo")}
+            <span>{tr("中心市街地", "Downtown")}</span>
           </h1>
           <p>
-            PLATEAU　{data.year}年度　/　屋根の輪郭と建物の高さから再現した街区
+            {tr(
+              `PLATEAU　${data.year}年度　/　屋根の輪郭と建物の高さから再現した街区`,
+              `PLATEAU FY ${data.year} / Reconstructed from roof outlines and building heights`,
+            )}
           </p>
         </div>
         {!flat && (
-          <div className="city-views" aria-label="都市の視点">
+          <div
+            className="city-views"
+            aria-label={tr("都市の視点", "City camera")}
+          >
             {(Object.keys(views) as Preset[]).map((k) => (
               <button
                 key={k}
@@ -462,8 +493,13 @@ function District({ city }: { city: CityData }) {
         {flat ? (
           <div className="city-flat">
             <div>
-              3Dを利用できないため平面図を表示中{" "}
-              <button onClick={() => setFlat(false)}>再試行</button>
+              {tr(
+                "3Dを利用できないため平面図を表示中",
+                "3D unavailable. Showing a flat map.",
+              )}{" "}
+              <button onClick={() => setFlat(false)}>
+                {tr("再試行", "Retry")}
+              </button>
             </div>
             <svg
               viewBox={[
@@ -472,7 +508,7 @@ function District({ city }: { city: CityData }) {
                 width + 20,
                 depth + 20,
               ].join(" ")}
-              aria-label="街区の平面図"
+              aria-label={tr("街区の平面図", "District plan")}
             >
               {blocks.map(({ points, band: b }, i) => (
                 <polygon
@@ -506,20 +542,20 @@ function District({ city }: { city: CityData }) {
             </div>
             <div className="city-zoom">
               <button
-                aria-label="街区を拡大"
+                aria-label={tr("街区を拡大", "Zoom in")}
                 onClick={() => scene.current?.zoom(1.25)}
               >
                 ＋
               </button>
               <button
-                aria-label="街区を縮小"
+                aria-label={tr("街区を縮小", "Zoom out")}
                 onClick={() => scene.current?.zoom(0.8)}
               >
                 −
               </button>
               <button
-                aria-label="街区の視点を戻す"
-                title="全体表示"
+                aria-label={tr("街区の視点を戻す", "Reset district view")}
+                title={tr("全体表示", "Fit to view")}
                 onClick={() => scene.current?.preset("oblique")}
               >
                 <svg
@@ -539,25 +575,29 @@ function District({ city }: { city: CityData }) {
         <aside className="city-panel">
           <section>
             <h2>
-              収録範囲
+              {tr("収録範囲", "Extent")}
               <span>
-                約 {(width / 1000).toFixed(2)} × {(depth / 1000).toFixed(2)} km
+                {tr("約", "≈")} {(width / 1000).toFixed(2)} ×{" "}
+                {(depth / 1000).toFixed(2)} km
               </span>
             </h2>
             <div className="city-stats">
               <div>
-                <small>建物数</small>
-                <b>{fmt(blocks.length)}</b> 棟
+                <small>{tr("建物数", "Buildings")}</small>
+                <b>{fmt(blocks.length)}</b> {tr("棟", "")}
               </div>
               <div>
-                <small>高さの中央値</small>
+                <small>{tr("高さの中央値", "Median height")}</small>
                 <b>{median.toFixed(1)}</b> m
               </div>
             </div>
           </section>
           <section className="city-dist">
             <h2>
-              建物の高さ<span>区分を押して強調</span>
+              {tr("建物の高さ", "Height")}
+              <span>
+                {tr("区分を押して強調", "Select a range to highlight")}
+              </span>
             </h2>
             {bands.map(({ label, color }, i) => (
               <button
@@ -575,17 +615,22 @@ function District({ city }: { city: CityData }) {
                     }}
                   />
                 </span>
-                <b>{fmt(counts[i])} 棟</b>
+                <b>
+                  {fmt(counts[i])} {tr("棟", "")}
+                </b>
               </button>
             ))}
-            <p>最高 {highest.toFixed(1)} m　/　各区分の上限は含まない</p>
+            <p>
+              {tr("最高", "Tallest")} {highest.toFixed(1)}{" "}
+              {tr("m　/　各区分の上限は含まない", "m · Upper bounds excluded")}
+            </p>
           </section>
           <section className="city-selection">
             <h2>
-              建物の詳細
+              {tr("建物の詳細", "Building")}
               <span>
                 <button
-                  aria-label="前の建物"
+                  aria-label={tr("前の建物", "Previous building")}
                   onClick={() =>
                     pick(
                       selected < 0
@@ -597,7 +642,7 @@ function District({ city }: { city: CityData }) {
                   ‹
                 </button>
                 <button
-                  aria-label="次の建物"
+                  aria-label={tr("次の建物", "Next building")}
                   onClick={() => pick((selected + 1) % blocks.length)}
                 >
                   ›
@@ -609,20 +654,28 @@ function District({ city }: { city: CityData }) {
                 <div>
                   <strong>{label(selected)}</strong>
                   <b>{block.height.toFixed(1)} m</b>
-                  <span>投影面積 約 {fmt(Math.round(block.area))} m²</span>
+                  <span>
+                    {tr("投影面積 約", "Roof footprint ≈")}{" "}
+                    {fmt(Math.round(block.area))} m²
+                  </span>
                 </div>
                 <div>
                   {!flat && (
                     <button onClick={() => scene.current?.focus(selected)}>
-                      中心に拡大
+                      {tr("中心に拡大", "Zoom to")}
                     </button>
                   )}
-                  <button onClick={() => pick(-1)}>選択解除</button>
+                  <button onClick={() => pick(-1)}>
+                    {tr("選択解除", "Clear")}
+                  </button>
                 </div>
               </div>
             ) : (
               <p>
-                建物をクリックまたはタップすると、高さと屋根の輪郭から求めた投影面積を表示します。
+                {tr(
+                  "建物をクリックまたはタップすると、高さと屋根の輪郭から求めた投影面積を表示します。",
+                  "Select a building to see its height and estimated footprint from the roof outline.",
+                )}
               </p>
             )}
           </section>
@@ -630,14 +683,20 @@ function District({ city }: { city: CityData }) {
         <div className="city-bottom">
           <span>
             {flat
-              ? "北が上"
-              : "ドラッグで回転　Shift＋ドラッグで移動　スクロールで拡縮"}
+              ? tr("北が上", "North up")
+              : tr(
+                  "ドラッグで回転　Shift＋ドラッグで移動　スクロールで拡縮",
+                  "Drag to orbit · Shift-drag to pan · Scroll to zoom",
+                )}
           </span>
           <span>
             <a href={data.source} target="_blank" rel="noreferrer">
-              {data.attribution}
+              {tr(
+                data.attribution,
+                "Adapted from © City of Sapporo | MLIT Project PLATEAU",
+              )}
             </a>{" "}
-            ・{" "}
+            {tr("・", " · ")}{" "}
             <a
               href="https://creativecommons.org/licenses/by/4.0/"
               target="_blank"
@@ -649,7 +708,10 @@ function District({ city }: { city: CityData }) {
         </div>
       </div>
       <p className="city-info">
-        景観閲覧専用。建物の外形と高さを簡略化し、平坦な地面に表示しています。演習と連動しません。
+        {tr(
+          "景観閲覧専用。建物の外形と高さを簡略化し、平坦な地面に表示しています。演習と連動しません。",
+          "For viewing only. Buildings have simplified outlines and heights on flat ground. This view is independent of the exercise.",
+        )}
       </p>
     </section>
   );
@@ -676,13 +738,18 @@ export function City() {
   if (error)
     return (
       <div role="alert" className="warn">
-        街区データが読み込めません。
-        <button onClick={() => retry((n) => n + 1)}>再試行</button>
+        {tr(
+          "街区データが読み込めません。",
+          "Could not load the district data.",
+        )}
+        <button onClick={() => retry((n) => n + 1)}>
+          {tr("再試行", "Retry")}
+        </button>
       </div>
     );
   return data ? (
     <District city={data} />
   ) : (
-    <p role="status">街区を読み込み中…</p>
+    <p role="status">{tr("街区を読み込み中…", "Loading district…")}</p>
   );
 }

@@ -8,6 +8,7 @@ const { chromium } = require("playwright"),
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const context = await browser.newContext({
+      locale: "ja-JP",
       viewport: { width: 1440, height: 900 },
     });
     context.setDefaultTimeout(8000);

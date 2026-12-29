@@ -1,3 +1,5 @@
+import { tr } from "./i18n.ts";
+
 // Non-geographic exercise. Display units have no conversion to metres, map
 // coordinates or equipment. Each pair has independent, unguided initial motion.
 export type Config = {
@@ -24,7 +26,17 @@ export const defaults: Config = {
   duplicate: 15,
   policy: "strict",
 };
-export const scenes = { cross: "交差", offset: "すれ違い", swarm: "複数編隊" };
+export const scenes = {
+  get cross() {
+    return tr("交差", "Crossing");
+  },
+  get offset() {
+    return tr("すれ違い", "Near miss");
+  },
+  get swarm() {
+    return tr("複数編隊", "Formations");
+  },
+};
 export const presets: [string, Config][] = [
   ["複数編隊の通信比較", defaults],
   [
@@ -68,9 +80,29 @@ export const presets: [string, Config][] = [
   ],
 ];
 export type Scenario = { name: string; config: Config };
+
+// The Japanese preset names are part of saved v1 scenarios. Only translate
+// names supplied by the editor itself, never names from user files.
+export function presetTitle(index: number) {
+  return tr(
+    presets[index][0],
+    [
+      "Formation reports",
+      "Single crossing",
+      "Near miss",
+      "Long delays",
+      "Stale reports",
+    ][index],
+  );
+}
 export function validate(input: unknown): Config {
   const invalid = () => {
-    throw Error("演習条件に不足、範囲外の値、または未対応の項目があります。");
+    throw Error(
+      tr(
+        "演習条件に不足、範囲外の値、または未対応の項目があります。",
+        "Check the settings for missing, out-of-range or unsupported values.",
+      ),
+    );
   };
   if (!input || typeof input !== "object") return invalid();
   const c = input as Config;
@@ -107,7 +139,12 @@ export function scenario(input: unknown): Scenario {
     /[\x00-\x1f\x7f]/.test(s.name) ||
     Object.keys(s).length !== 2
   )
-    throw Error("演習名には1～40文字を指定してください。");
+    throw Error(
+      tr(
+        "演習名には1～40文字を指定してください。",
+        "Enter an exercise name of 1 to 40 characters.",
+      ),
+    );
   return { name: s.name.trim(), config: validate(s.config) };
 }
 export type Point = [number, number, number];
@@ -308,7 +345,12 @@ export function simulate(config: Config) {
 export type Run = ReturnType<typeof simulate>;
 export function repeated(input: Config, n: number) {
   if (![10, 50, 100].includes(n))
-    throw Error("試行数は10、50、100回から選択してください。");
+    throw Error(
+      tr(
+        "試行数は10、50、100回から選択してください。",
+        "Choose 10, 50 or 100 trials.",
+      ),
+    );
   const c = validate(input),
     m = motion(c),
     reports = emit(m, c.interval);
@@ -334,7 +376,8 @@ export function repeated(input: Config, n: number) {
   };
 }
 export function saveRun(s: Scenario, time: number) {
-  if (!Number.isFinite(time)) throw Error("記録時刻が不正です。");
+  if (!Number.isFinite(time))
+    throw Error(tr("記録時刻が不正です。", "Invalid playback time."));
   const cfg = scenario(s);
   const r = simulate(cfg.config);
   return {
@@ -359,14 +402,25 @@ function ordered(value: unknown) {
   );
 }
 export function restoreRecord(raw: string) {
-  if (raw.length > 2_000_000) throw Error("ファイルが大きすぎます。");
+  if (raw.length > 2_000_000)
+    throw Error(tr("ファイルが大きすぎます。", "The file is too large."));
   const obj = JSON.parse(raw);
   if (obj?.schema === "jbmd-lab-scenario/1" && Object.keys(obj).length === 3)
     return { ...scenario({ name: obj.name, config: obj.config }), time: 0 };
   if (obj?.schema !== "jbmd-lab-replay/1" || !Number.isFinite(obj.time))
-    throw Error("対応する演習ファイルを選んでください。");
+    throw Error(
+      tr(
+        "対応する演習ファイルを選んでください。",
+        "Choose a compatible exercise file.",
+      ),
+    );
   const s = scenario({ name: obj.name, config: obj.config });
   if (ordered(saveRun(s, obj.time)) !== ordered(obj))
-    throw Error("再計算した結果と記録が一致しません。");
+    throw Error(
+      tr(
+        "再計算した結果と記録が一致しません。",
+        "The replay does not match the recalculated results.",
+      ),
+    );
   return { ...s, time: obj.time as number };
 }

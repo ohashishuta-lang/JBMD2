@@ -1,3 +1,4 @@
+import { language, tr } from "./i18n.ts";
 import React, { useRef, useState } from "react";
 import { Glyph } from "./icons";
 import { eventLabels, profiles, type Session } from "./team";
@@ -18,7 +19,9 @@ function Conditions({ setup }: { setup: Session }) {
   return (
     <div className="tp-conditions">
       <strong>{profiles[setup.profile].label}</strong>
-      <span>シード {setup.seed}</span>
+      <span>
+        {tr("シード", "Seed")} {setup.seed}
+      </span>
       {setup.events?.length ? (
         setup.events.map((e) => (
           <span key={e.round}>
@@ -26,7 +29,7 @@ function Conditions({ setup }: { setup: Session }) {
           </span>
         ))
       ) : (
-        <span>教官イベントなし</span>
+        <span>{tr("教官イベントなし", "No instructor events")}</span>
       )}
     </div>
   );
@@ -42,23 +45,36 @@ export function PackPanel({
   const container = useRef<HTMLDetailsElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{
-    title: string;
+    id?: string;
     setup: Session;
   } | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ lang: string; text: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const overwrite = session.actions.length > 0;
   async function inspect(file: File) {
     setBusy(true);
     setPreview(null);
-    setError("");
+    setError(null);
     try {
       if (file.size > packLimit)
-        throw Error("4 KB 以内のパックを選んでください。");
+        throw Error(
+          tr(
+            "4 KB 以内のパックを選んでください。",
+            "Choose a pack no larger than 4 KB.",
+          ),
+        );
       const setup = readPack(await file.text());
-      setPreview({ title: "読み込んだパック", setup });
+      setPreview({ setup });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "ファイルを開けません。");
+      setError({
+        lang: language(),
+        text:
+          e instanceof Error
+            ? e.message
+            : tr("ファイルを開けません。", "Cannot open file."),
+      });
     } finally {
       setBusy(false);
     }
@@ -67,23 +83,23 @@ export function PackPanel({
     <details className="tp-packs" ref={container}>
       <summary>
         <Glyph name="layers" />
-        シナリオパック
-        <small>保存・読込</small>
+        {tr("シナリオパック", "Scenario packs")}
+        <small>{tr("保存・読込", "Save / load")}</small>
         <Glyph name="down" size={14} />
       </summary>
       <div className="tp-content">
         <div className="tp-actions">
           <button disabled={session.legacy} onClick={() => savePack(session)}>
-            パックを保存
+            {tr("パックを保存", "Save pack")}
           </button>
           <button disabled={busy} onClick={() => input.current?.click()}>
             <Glyph name="file" />
-            パックを読み込む
+            {tr("パックを読み込む", "Load pack")}
           </button>
           <input
             ref={input}
             hidden
-            aria-label="シナリオパックJSON"
+            aria-label={tr("シナリオパックJSON", "Scenario pack JSON")}
             type="file"
             accept=".json,application/json"
             onChange={(e) => {
@@ -94,47 +110,70 @@ export function PackPanel({
           />
         </div>
         {session.legacy ? (
-          <p>旧版の記録ではパックを保存できません。</p>
+          <p>
+            {tr(
+              "旧版の記録ではパックを保存できません。",
+              "Cannot save a pack from a legacy record.",
+            )}
+          </p>
         ) : (
           <>
             <Conditions setup={session} />
             <p>
-              現在の通信条件・シード・教官イベントを JSON
-              に保存します。判断や結果は含みません。GitHub
-              で共有する場合は、保存したパックを手動で追加してください。
+              {tr(
+                "現在の通信条件・シード・教官イベントを JSON に保存します。判断や結果は含みません。GitHub で共有する場合は、保存したパックを手動で追加してください。",
+                "The JSON file includes the channel settings, seed and instructor events. It excludes your decisions and results. To share it on GitHub, upload the pack yourself.",
+              )}
             </p>
           </>
         )}
         <div className="tp-actions tp-examples">
-          <b>演習例</b>
+          <b>{tr("演習例", "Examples")}</b>
           {packExamples.map(({ id, title, setup }) => (
             <button
               key={id}
               disabled={busy}
-              aria-pressed={preview?.title === title}
+              aria-pressed={preview?.id === id}
               onClick={() => {
-                setError("");
-                setPreview({ title, setup: readPack(packJSON(setup)) });
+                setError(null);
+                setPreview({ id, setup: readPack(packJSON(setup)) });
               }}
             >
               {title}
             </button>
           ))}
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert">
+            {error.lang === language()
+              ? error.text
+              : tr(
+                  "パックを読み込めません。形式と内容を確認してください。",
+                  "Cannot open pack. Check the file format and contents.",
+                )}
+          </p>
+        )}
         {preview && (
           <div className="tp-preview" aria-live="polite">
-            <b>{preview.title}</b>
+            <b>
+              {packExamples.find((pack) => pack.id === preview.id)?.title ??
+                tr("読み込んだパック", "Imported pack")}
+            </b>
             <Conditions setup={preview.setup} />
-            {preview.title === "照会の比較" && (
+            {preview.id === "query-drill" && (
               <p>
-                各場面で「最新版を照会」を選び、回答の届き方を比べてください。
+                {tr(
+                  "各場面で「最新版を照会」を選び、回答の届き方を比べてください。",
+                  "Choose “Request update” in each round to compare how the replies arrive.",
+                )}
               </p>
             )}
             {overwrite && (
               <p className="tp-warning">
-                表示中の記録（{session.actions.length} / 6
-                手）を置き換えます。必要な記録は先に保存してください。
+                {tr(
+                  `表示中の記録（${session.actions.length} / 6 手）を置き換えます。必要な記録は先に保存してください。`,
+                  `This replaces your current record (${session.actions.length} of 6 steps). Save it first if you want to keep it.`,
+                )}
               </p>
             )}
             <div className="tp-actions">
@@ -149,10 +188,14 @@ export function PackPanel({
                   }
                 }}
               >
-                {overwrite ? "記録を置き換えて開始" : "この条件で開始"}
+                {overwrite
+                  ? tr("記録を置き換えて開始", "Replace record and start")
+                  : tr("この条件で開始", "Start exercise")}
                 <Glyph name="go" size={13} />
               </button>
-              <button onClick={() => setPreview(null)}>キャンセル</button>
+              <button onClick={() => setPreview(null)}>
+                {tr("キャンセル", "Cancel")}
+              </button>
             </div>
           </div>
         )}

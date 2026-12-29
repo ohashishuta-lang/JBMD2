@@ -112,4 +112,6 @@ node scripts/bundle-relief.mjs /path/to/etopo-full.json
 
 NOAA Space Weather Prediction Center の [Planetary K-index](https://www.spaceweather.gov/products/planetary-k-index) を JBMD2 がグラフ表示用に加工。[配信元の利用条件](https://www.weather.gov/disclaimer) ／ [取得と表示の詳細](docs/feeds.md)。ZIPとソースには観測データを同梱していない。
 
-README のリプレイ画像は JBMD2 の架空演習画面。地図は国土地理院「白地図」「陰影起伏図」を加工しています。表示される機体は架空です。
+日本語・英語 README のリプレイ画像は JBMD2 の架空演習画面。地図は国土地理院「白地図」「陰影起伏図」を加工しています。表示される機体は架空です。
+
+The replay screenshots in both guides show a synthetic JBMD2 exercise on maps adapted from the Geospatial Information Authority of Japan’s blank and hillshade tiles.

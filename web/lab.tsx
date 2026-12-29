@@ -1,3 +1,4 @@
+import { tr, language } from "./i18n.ts";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   defaults,
@@ -6,6 +7,7 @@ import {
   hz,
   position,
   presets,
+  presetTitle,
   repeated,
   restoreRecord,
   saveRun,
@@ -27,7 +29,8 @@ const fmt = (seconds: number) =>
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 const stamp = (n: number) => fmt(n) + "." + Math.floor((n * 10 + 1e-8) % 10);
-const caps = (p?: Packet) => (p ? (p.point ? "v" + p.rev : "終了") : "—");
+const caps = (p?: Packet) =>
+  p ? (p.point ? "v" + p.rev : tr("終了", "End")) : "—";
 const storageKey = "jbmd.lab.v1.scenarios";
 const draftKey = "jbmd.lab.v1.latest";
 function storeList(): Scenario[] {
@@ -39,7 +42,10 @@ function storeList(): Scenario[] {
     return arr.map(scenario);
   } catch {
     throw Error(
-      "保存済みシナリオを読み込めません。ブラウザの保存設定か記録を確認してください。",
+      tr(
+        "保存済みシナリオを読み込めません。ブラウザの保存設定か記録を確認してください。",
+        "Could not read saved scenarios. Check your browser storage settings and saved data.",
+      ),
     );
   }
 }
@@ -65,16 +71,16 @@ function Settings({
     change({ ...value, config: { ...c, [k]: v } });
   }
   const fields: [keyof Config, string, number, number][] = [
-    ["seed", "乱数シード", 1, 999999],
-    ["delay", "基本遅延（秒）", 0, 8],
-    ["jitter", "追加遅延の上限（秒）", 0, 6],
-    ["loss", "欠落率（%）", 0, 80],
-    ["duplicate", "重複率（%）", 0, 50],
+    ["seed", tr("乱数シード", "Random seed"), 1, 999999],
+    ["delay", tr("基本遅延（秒）", "Base delay (s)"), 0, 8],
+    ["jitter", tr("追加遅延の上限（秒）", "Max extra delay (s)"), 0, 6],
+    ["loss", tr("欠落率（%）", "Loss (%)"), 0, 80],
+    ["duplicate", tr("重複率（%）", "Duplicates (%)"), 0, 50],
   ];
   return (
     <div className="lf-grid">
       <label>
-        演習名
+        {tr("演習名", "Exercise name")}
         <input
           maxLength={40}
           value={value.name}
@@ -82,7 +88,7 @@ function Settings({
         />
       </label>
       <label>
-        飛行パターン
+        {tr("飛行パターン", "Flight pattern")}
         <select
           value={c.pattern}
           onChange={(e) =>
@@ -97,7 +103,7 @@ function Settings({
         </select>
       </label>
       <label>
-        演習時間
+        {tr("演習時間", "Duration")}
         <select
           value={c.duration}
           onChange={(e) =>
@@ -112,7 +118,7 @@ function Settings({
         </select>
       </label>
       <label>
-        重力の強さ
+        {tr("重力の強さ", "Gravity")}
         <select
           value={c.gravity}
           onChange={(e) =>
@@ -121,13 +127,14 @@ function Settings({
         >
           {[80, 100, 120].map((n) => (
             <option key={n} value={n}>
-              {n / 100} 倍
+              {n / 100}
+              {tr(" 倍", "×")}
             </option>
           ))}
         </select>
       </label>
       <label>
-        発信間隔
+        {tr("発信間隔", "Report interval")}
         <select
           value={c.interval}
           onChange={(e) =>
@@ -136,19 +143,22 @@ function Settings({
         >
           {[1, 2, 4].map((n) => (
             <option key={n} value={n}>
-              {n} 秒
+              {n}
+              {tr(" 秒", " s")}
             </option>
           ))}
         </select>
       </label>
       <label>
-        受信ロジック
+        {tr("受信ロジック", "Receiver policy")}
         <select
           value={c.policy}
           onChange={(e) => field("policy", e.target.value as Config["policy"])}
         >
-          <option value="strict">版管理あり</option>
-          <option value="last">到着順（比較用）</option>
+          <option value="strict">{tr("版管理あり", "Versioned")}</option>
+          <option value="last">
+            {tr("到着順（比較用）", "Arrival order (comparison)")}
+          </option>
         </select>
       </label>
       {fields.map(([k, name, min, max]) => (
@@ -170,14 +180,17 @@ function Settings({
 }
 function Editor({
   current,
+  preset,
   apply,
   close,
 }: {
   current: Scenario;
-  apply: (s: Scenario) => void;
+  preset?: number;
+  apply: (s: Scenario, preset?: number) => void;
   close: () => void;
 }) {
   const [draft, change] = useState(current),
+    [selectedPreset, selectPreset] = useState(preset),
     [saved, save] = useState<Scenario[]>([]),
     [error, notify] = useState("");
   useEffect(() => {
@@ -201,24 +214,30 @@ function Editor({
             const lib = storeList();
             if (lib.some((m) => m.name === data.name))
               throw Error(
-                "同じ演習名が保存されています。別の名前を入力してください。",
+                tr(
+                  "同じ演習名が保存されています。別の名前を入力してください。",
+                  "That name is already in use. Choose a different one.",
+                ),
               );
             if (lib.length >= 24)
               throw Error(
-                "保存上限は24件です。JSONへの書き出しを利用してください。",
+                tr(
+                  "保存上限は24件です。JSONへの書き出しを利用してください。",
+                  "You have 24 saved scenarios. Export as JSON to save more.",
+                ),
               );
             localStorage.setItem(storageKey, JSON.stringify([data, ...lib]));
           }
-          apply(data);
+          apply(data, selectedPreset);
         } catch (e) {
           notify(String(e));
         }
       }}
     >
       <div className="lf-flex">
-        <h2>シナリオ編集</h2>
+        <h2>{tr("シナリオ編集", "Edit scenario")}</h2>
         <button type="button" onClick={close}>
-          変更を破棄
+          {tr("変更を破棄", "Discard changes")}
         </button>
       </div>
       <div className="lf-presets">
@@ -228,24 +247,46 @@ function Editor({
               type="button"
               key={i}
               onClick={() => {
+                selectPreset(i < presets.length ? i : undefined);
                 change(s);
                 notify("");
               }}
             >
-              {i >= presets.length ? "保存済　" : ""}
-              {s.name}
+              {i >= presets.length ? tr("保存済　", "Saved · ") : ""}
+              {i < presets.length ? presetTitle(i) : s.name}
             </button>
           ),
         )}
       </div>
-      <Settings value={draft} change={change} />
+      <Settings
+        value={
+          selectedPreset === undefined
+            ? draft
+            : { ...draft, name: presetTitle(selectedPreset) }
+        }
+        change={(s) => {
+          // Keep the language-independent preset name until the user edits it.
+          if (
+            selectedPreset !== undefined &&
+            s.name === presetTitle(selectedPreset)
+          ) {
+            change({ ...s, name: draft.name });
+          } else {
+            selectPreset(undefined);
+            change(s);
+          }
+        }}
+      />
       <div className="lf-flex">
         <small>
-          演習条件はこのブラウザに最大24件保存できます。発信した報告の一部が遅延・欠落・重複します。
+          {tr(
+            "演習条件はこのブラウザに最大24件保存できます。発信した報告の一部が遅延・欠落・重複します。",
+            "Save up to 24 scenarios in this browser. Reports may be delayed, lost or duplicated.",
+          )}
         </small>
-        <button type="submit">適用のみ</button>
+        <button type="submit">{tr("適用のみ", "Apply")}</button>
         <button className="primary" type="submit" name="save">
-          保存して適用
+          {tr("保存して適用", "Save and apply")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -260,7 +301,8 @@ type PanelProps = {
   select: (i: number) => void;
   seek?: (t: number) => void;
 };
-const sideName = ["飛来側", "模擬迎撃側"];
+const sideName = (side: number) =>
+  side === 0 ? tr("飛来側", "Inbound") : tr("模擬迎撃側", "Mock interceptors");
 type Both = [boolean, boolean];
 function Roster({
   run,
@@ -297,33 +339,39 @@ function Roster({
     <aside className="lf-aside">
       <div className="pane-head">
         <Glyph name="list" />
-        航跡一覧{" "}
+        {tr("航跡一覧", "Tracks")}{" "}
         <em>
           {matches.length === all.length
             ? all.length
             : matches.length + " / " + all.length}
         </em>
         <span className="filler" />
-        <small>第 {wave + 1} 群</small>
+        <small>{tr(`第 ${wave + 1} 群`, `Wave ${wave + 1}`)}</small>
       </div>
       <div className="roster-search">
         <label>
           <Glyph name="search" />
           <input
-            aria-label="航跡を検索"
-            placeholder="航跡 ID を検索"
+            aria-label={tr("航跡を検索", "Search tracks")}
+            placeholder={tr("航跡 ID を検索", "Find a track ID")}
             value={term}
             onChange={(e) => search(e.target.value)}
           />
           {term && (
-            <button onClick={() => search("")} aria-label="検索解除">
+            <button
+              onClick={() => search("")}
+              aria-label={tr("検索解除", "Clear search")}
+            >
               <Glyph name="x" size={13} />
             </button>
           )}
         </label>
         <button
-          aria-label="発信と受信で版が異なる航跡のみ"
-          title="版が異なる航跡のみ"
+          aria-label={tr(
+            "発信と受信で版が異なる航跡のみ",
+            "Show tracks with different source and receiver revisions",
+          )}
+          title={tr("版が異なる航跡のみ", "Mismatched revisions only")}
           aria-pressed={diffOnly}
           onClick={() => filter(!diffOnly)}
         >
@@ -332,37 +380,37 @@ function Roster({
       </div>
       <div className="roster-table">
         <div className="lf-row lf-head">
-          <span>航跡</span>
-          <span>状態</span>
-          <span>発信</span>
-          <span>受信</span>
+          <span>{tr("航跡", "Track")}</span>
+          <span>{tr("状態", "State")}</span>
+          <span>{tr("発信", "Sent")}</span>
+          <span>{tr("受信", "Rcvd")}</span>
         </div>
         {matches.map((i) => {
-          const tr = run.tracks[i],
+          const track = run.tracks[i],
             p = frame.source[i],
             q = frame.receiver[i];
           return (
             <button
-              key={tr.id}
+              key={track.id}
               className="lf-row"
               aria-pressed={i === index}
               onClick={() => {
-                if (!sides[tr.side]) flip(tr.side);
+                if (!sides[track.side]) flip(track.side);
                 select(i);
               }}
             >
-              <b style={{ color: tones[tr.side] }}>
-                <SymbolMark side={tr.side} size={16} />
-                {tr.id}
+              <b style={{ color: tones[track.side] }}>
+                <SymbolMark side={track.side} size={16} />
+                {track.id}
               </b>
               <span>
-                {time < tr.start
-                  ? "待機"
-                  : time < tr.end
-                    ? "飛行"
-                    : tr.contact
-                      ? "接触"
-                      : "終了"}
+                {time < track.start
+                  ? tr("待機", "Waiting")
+                  : time < track.end
+                    ? tr("飛行", "Flying")
+                    : track.contact
+                      ? tr("接触", "Contact")
+                      : tr("終了", "End")}
               </span>
               <span>{caps(p)}</span>
               <span className={different(i) ? "lf-gold" : ""}>{caps(q)}</span>
@@ -371,14 +419,14 @@ function Roster({
         })}
         {!matches.length && (
           <div className="no-result">
-            一致する航跡がありません
+            {tr("一致する航跡がありません", "No matching tracks")}
             <button
               onClick={() => {
                 search("");
                 filter(false);
               }}
             >
-              絞り込みを解除
+              {tr("絞り込みを解除", "Clear filters")}
             </button>
           </div>
         )}
@@ -386,14 +434,14 @@ function Roster({
       <div className="layer-box">
         <div className="pane-head">
           <Glyph name="layers" />
-          表示レイヤー
+          {tr("表示レイヤー", "Layers")}
         </div>
-        {sideName.map((name, s) => (
-          <button key={name} aria-pressed={sides[s]} onClick={() => flip(s)}>
+        {[0, 1].map((s) => (
+          <button key={s} aria-pressed={sides[s]} onClick={() => flip(s)}>
             <span style={{ color: tones[s] }}>
               <SymbolMark side={s} size={17} />
             </span>
-            {name}
+            {sideName(s)}
             <span className="filler" />
             <i />
           </button>
@@ -402,17 +450,28 @@ function Roster({
       <div className="conditions">
         <div className="pane-head">
           <Glyph name="diagram" />
-          通信設定
+          {tr("通信設定", "Link settings")}
         </div>
         <dl>
           {[
-            ["受信方式", config.policy === "strict" ? "版管理あり" : "到着順"],
-            ["発信間隔", config.interval + " 秒"],
             [
-              "遅延",
-              config.delay + " 〜 " + (config.delay + config.jitter) + " 秒",
+              tr("受信方式", "Policy"),
+              config.policy === "strict"
+                ? tr("版管理あり", "Versioned")
+                : tr("到着順", "Arrival order"),
             ],
-            ["欠落 / 重複", config.loss + "% / " + config.duplicate + "%"],
+            [tr("発信間隔", "Interval"), config.interval + tr(" 秒", " s")],
+            [
+              tr("遅延", "Delay"),
+              config.delay +
+                tr(" 〜 ", "–") +
+                (config.delay + config.jitter) +
+                tr(" 秒", " s"),
+            ],
+            [
+              tr("欠落 / 重複", "Loss / dup."),
+              config.loss + "% / " + config.duplicate + "%",
+            ],
           ].map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -449,16 +508,25 @@ function Inspector({ run, time, index, seek, select }: PanelProps) {
     .filter((a) => a.at <= time && a.index === index)
     .reverse();
   const reports: [string, Packet | undefined, number | undefined][] = [
-    ["発信", p, p?.sent],
-    ["受信", q, arrivals.find((a) => a.decision === "apply")?.at],
+    [tr("発信", "Source"), p, p?.sent],
+    [
+      tr("受信", "Receiver"),
+      q,
+      arrivals.find((a) => a.decision === "apply")?.at,
+    ],
   ];
   return (
     <aside className="inspection">
       <div className="pane-head">
         <Glyph name="inspect" />
-        航跡詳細
+        {tr("航跡詳細", "Track details")}
         <span className="filler" />
-        <small>第 {Math.floor(current.start / 30) + 1} 群</small>
+        <small>
+          {tr(
+            `第 ${Math.floor(current.start / 30) + 1} 群`,
+            `Wave ${Math.floor(current.start / 30) + 1}`,
+          )}
+        </small>
       </div>
       <div className="object-title">
         <span style={{ color }}>
@@ -467,32 +535,33 @@ function Inspector({ run, time, index, seek, select }: PanelProps) {
         </span>
         <em>
           {time < current.start
-            ? "待機"
+            ? tr("待機", "Waiting")
             : time < current.end
-              ? "飛行中"
+              ? tr("飛行中", "In flight")
               : current.contact
-                ? "接触"
-                : "終了"}
+                ? tr("接触", "Contact")
+                : tr("終了", "Ended")}
         </em>
       </div>
       <div className="other">
-        <span>{sideName[current.side]}</span>
+        <span>{sideName(current.side)}</span>
         <button onClick={() => select(index ^ 1)}>
-          対の航跡　{run.tracks[index ^ 1].id}
+          {tr("対の航跡　", "Pair ")}
+          {run.tracks[index ^ 1].id}
           <Glyph name="go" size={12} />
         </button>
       </div>
       <div className="metrics">
         <div>
-          <small>高度</small>
+          <small>{tr("高度", "Altitude")}</small>
           <strong>{point ? point[1].toFixed(2) : "—"}</strong>
         </div>
         <div>
-          <small>速さ</small>
+          <small>{tr("速さ", "Speed")}</small>
           <strong>{rate?.toFixed(2) ?? "—"}</strong>
         </div>
         <div>
-          <small>報告経過</small>
+          <small>{tr("報告経過", "Report age")}</small>
           <strong>{q?.point ? (time - q.sent).toFixed(1) + "s" : "—"}</strong>
         </div>
       </div>
@@ -500,7 +569,10 @@ function Inspector({ run, time, index, seek, select }: PanelProps) {
         <svg
           viewBox="0 0 232 72"
           role="img"
-          aria-label="飛行開始からの相対高度"
+          aria-label={tr(
+            "飛行開始からの相対高度",
+            "Relative altitude since launch",
+          )}
           preserveAspectRatio="none"
         >
           <defs>
@@ -527,17 +599,21 @@ function Inspector({ run, time, index, seek, select }: PanelProps) {
         </svg>
         <div>
           <span>0s</span>
-          <span>高度推移 ・ 相対値</span>
+          <span>{tr("高度推移 ・ 相対値", "Relative altitude")}</span>
           <span>{span.toFixed(1)}s</span>
         </div>
       </div>
       <div className="channel">
         <div className="pane-head">
           <Glyph name="signal" />
-          通信状況
+          {tr("通信状況", "Link status")}
           <span className="filler" />
           <small className={p?.rev !== q?.rev ? "lf-gold" : ""}>
-            {!p ? "未発信" : p?.rev !== q?.rev ? "版に差あり" : "版一致"}
+            {!p
+              ? tr("未発信", "Not sent")
+              : p?.rev !== q?.rev
+                ? tr("版に差あり", "Mismatch")
+                : tr("版一致", "Match")}
           </small>
         </div>
         <dl>
@@ -553,31 +629,35 @@ function Inspector({ run, time, index, seek, select }: PanelProps) {
       <div className="event-feed">
         <div className="pane-head">
           <Glyph name="history" />
-          受信履歴<em>{arrivals.length}</em>
+          {tr("受信履歴", "Recent reports")}
+          <em>{arrivals.length}</em>
         </div>
-        {!arrivals.length && <p>まだ受信していません。</p>}
+        {!arrivals.length && (
+          <p>{tr("まだ受信していません。", "No reports yet.")}</p>
+        )}
         {arrivals.slice(0, 6).map((entry, i) => (
           <button
             key={i}
             disabled={!seek}
             onClick={() => seek?.(entry.at)}
-            aria-label={
-              current.id + " 第" + entry.rev + "版 " + entry.at + "秒の受信へ"
-            }
+            aria-label={tr(
+              `${current.id} 第${entry.rev}版 ${entry.at}秒の受信へ`,
+              `Jump to ${current.id} v${entry.rev} received at ${entry.at} s`,
+            )}
           >
             <time>{fmt(entry.at)}</time>
             <i />
             <span>
-              {entry.point ? "位置" : "終了"} v{entry.rev}
+              {entry.point ? tr("位置", "Pos") : tr("終了", "End")} v{entry.rev}
             </span>
             <span className={entry.older ? "lf-gold" : ""}>
               {entry.decision === "duplicate"
-                ? "重複"
+                ? tr("重複", "Duplicate")
                 : entry.decision === "stale"
-                  ? "棄却"
+                  ? tr("棄却", "Rejected")
                   : entry.older
-                    ? "旧版採用"
-                    : "採用"}
+                    ? tr("旧版採用", "Used stale")
+                    : tr("採用", "Accepted")}
             </span>
           </button>
         ))}
@@ -591,29 +671,38 @@ function Table({ run, index, select, time, seek }: PanelProps) {
     .filter((a) => a.at <= t)
     .slice(-6)
     .reverse();
-  const tr = run.tracks[index];
-  const labels = { apply: "採用", stale: "旧版棄却", duplicate: "重複" };
+  const track = run.tracks[index];
+  const labels = {
+    apply: tr("採用", "Accepted"),
+    stale: tr("旧版棄却", "Rejected"),
+    duplicate: tr("重複", "Duplicate"),
+  };
   const history = run.tracks
     .filter((x) => x.side === 0 && x.end <= time)
     .reverse()
     .sort((a, b) => b.end - a.end);
+  const contacts = history.filter((r) => r.contact).length;
   return (
     <div className="lf-tables">
       <section className="lf-box">
         <div className="lf-flex">
-          <h2>受信記録</h2>
+          <h2>{tr("受信記録", "Received reports")}</h2>
           <small>
-            直近6通　／　{run.arrivals.filter((a) => a.at <= t).length} 通受信
+            {tr("直近6通　／　", `Latest ${rows.length} / `)}
+            {run.arrivals.filter((a) => a.at <= t).length}
+            {tr(" 通受信", " received")}
           </small>
         </div>
         <div className="lf-entry lf-head">
-          <span>航跡</span>
-          <span>版</span>
-          <span>発信</span>
-          <span>到着</span>
-          <span>採否</span>
+          <span>{tr("航跡", "Track")}</span>
+          <span>{tr("版", "Rev")}</span>
+          <span>{tr("発信", "Sent")}</span>
+          <span>{tr("到着", "Arrival")}</span>
+          <span>{tr("採否", "Decision")}</span>
         </div>
-        {!rows.length && <p>到着した報告はありません。</p>}
+        {!rows.length && (
+          <p>{tr("到着した報告はありません。", "No reports have arrived.")}</p>
+        )}
         {rows.map((a, k) => (
           <button
             key={k}
@@ -632,7 +721,7 @@ function Table({ run, index, select, time, seek }: PanelProps) {
             <span>{fmt(a.at)}</span>
             <span className={a.older ? "lf-gold" : ""}>
               {a.older && a.decision === "apply"
-                ? "旧版採用"
+                ? tr("旧版採用", "Used stale")
                 : labels[a.decision]}
             </span>
           </button>
@@ -640,17 +729,27 @@ function Table({ run, index, select, time, seek }: PanelProps) {
       </section>
       <section className="lf-box">
         <div className="lf-flex">
-          <h2>模擬迎撃の記録</h2>
+          <h2>{tr("模擬迎撃の記録", "Simulated intercepts")}</h2>
           <small>
-            {history.filter((r) => r.contact).length} 接触 ／ {history.length}{" "}
-            組終了
+            {tr(
+              `${contacts} 接触 ／ ${history.length} 組終了`,
+              `${contacts} ${contacts === 1 ? "contact" : "contacts"} / ${history.length} ${history.length === 1 ? "pair" : "pairs"} finished`,
+            )}
           </small>
         </div>
         <p>
-          架空の2物体が独立して運動します。接触した時点で両方の飛行を終了します。
+          {tr(
+            "架空の2物体が独立して運動します。接触した時点で両方の飛行を終了します。",
+            "Each pair of simulated objects moves independently. Both flights end on contact.",
+          )}
         </p>
         {history.length === 0 && (
-          <p>結果は接触または飛行終了時に表示されます。</p>
+          <p>
+            {tr(
+              "結果は接触または飛行終了時に表示されます。",
+              "Results appear on contact or at the end of a flight.",
+            )}
+          </p>
         )}
         <div className="lf-results">
           {history.map((r) => (
@@ -660,16 +759,20 @@ function Table({ run, index, select, time, seek }: PanelProps) {
                 select(r.pair * 2);
                 seek?.(r.end);
               }}
-              aria-pressed={r.pair === tr.pair}
+              aria-pressed={r.pair === track.pair}
             >
               <span>
                 {fmt(r.end)}.
                 {String(Math.round((r.end % 1) * 100)).padStart(2, "0")}
               </span>
               <span>
-                {r.id} ／ {run.tracks[r.pair * 2 + 1].id}
+                {r.id}
+                {tr(" ／ ", " / ")}
+                {run.tracks[r.pair * 2 + 1].id}
               </span>
-              <b>{r.contact ? "接触" : "非接触"}</b>
+              <b>
+                {r.contact ? tr("接触", "Contact") : tr("非接触", "No contact")}
+              </b>
             </button>
           ))}
         </div>
@@ -683,10 +786,15 @@ function Compare({ config }: { config: Config }) {
   return (
     <section className="lf-box lf-compare">
       <div className="lf-flex">
-        <h2>通信条件の反復比較</h2>
-        <small>同じ飛行と発信順を使い、配信だけを変えて集計</small>
+        <h2>{tr("通信条件の反復比較", "Repeated trials")}</h2>
+        <small>
+          {tr(
+            "同じ飛行と発信順を使い、配信だけを変えて集計",
+            "Flights and sent reports stay the same. Delivery varies.",
+          )}
+        </small>
         <select
-          aria-label="試行数"
+          aria-label={tr("試行数", "Trials")}
           value={count}
           onChange={(e) => {
             set(+e.target.value);
@@ -695,7 +803,8 @@ function Compare({ config }: { config: Config }) {
         >
           {[10, 50, 100].map((n) => (
             <option key={n} value={n}>
-              {n} 回
+              {n}
+              {tr(" 回", " trials")}
             </option>
           ))}
         </select>
@@ -703,37 +812,49 @@ function Compare({ config }: { config: Config }) {
           className="primary"
           onClick={() => result(repeated(config, count))}
         >
-          比較を実行
+          {tr("比較を実行", "Run comparison")}
         </button>
       </div>
       {report && (
         <>
           <p>
-            発信側と受信側で1つでも版が異なる時間を、1秒ごとに集計。基準は遅延・重複・欠落のない伝送です。未着のまま終了した報告も含め、設定した全時間を集計します。
+            {tr(
+              "発信側と受信側で1つでも版が異なる時間を、1秒ごとに集計。基準は遅延・重複・欠落のない伝送です。未着のまま終了した報告も含め、設定した全時間を集計します。",
+              "Each trial counts seconds when any revision differs between source and receiver, including reports still missing at the end. The baseline has no delay, duplication or loss.",
+            )}
           </p>
           <div className="lf-measures">
             {[
-              ["基準", report.reference.gap],
-              ["平均", report.mean],
-              ["95%点", report.p95],
-              ["最小", report.min],
-              ["最大", report.max],
+              [tr("基準", "Baseline"), report.reference.gap],
+              [tr("平均", "Mean"), report.mean],
+              [tr("95%点", "95th percentile"), report.p95],
+              [tr("最小", "Min"), report.min],
+              [tr("最大", "Max"), report.max],
             ].map(([title, v]) => (
               <div key={title}>
                 <small>{title}</small>
-                <b>{v} 秒</b>
+                <b>
+                  {v}
+                  {tr(" 秒", " s")}
+                </b>
               </div>
             ))}
           </div>
           <div
             className="lf-bars"
             role="img"
-            aria-label="試行ごとの版の不一致時間"
+            aria-label={tr(
+              "試行ごとの版の不一致時間",
+              "Time with mismatched revisions per trial",
+            )}
           >
             {report.results.map((v, i) => (
               <span
                 key={i}
-                title={i + 1 + " 回目　" + v.gap + " 秒"}
+                title={tr(
+                  `${i + 1} 回目　${v.gap} 秒`,
+                  `Trial ${i + 1} · ${v.gap} s`,
+                )}
                 style={{
                   height: Math.max(1, (v.gap / config.duration) * 100) + "%",
                 }}
@@ -742,11 +863,13 @@ function Compare({ config }: { config: Config }) {
           </div>
           <div className="lf-flex">
             <small>
-              {report.n} 回完了　除外 {report.excluded} 回　／　各試行{" "}
-              {config.duration} 秒
+              {tr(
+                `${report.n} 回完了　除外 ${report.excluded} 回　／　各試行 ${config.duration} 秒`,
+                `${report.n} complete · ${report.excluded} excluded · ${config.duration} s each`,
+              )}
             </small>
             <button onClick={() => download(report, "comparison")}>
-              比較結果を保存
+              {tr("比較結果を保存", "Save comparison")}
             </button>
           </div>
         </>
@@ -800,6 +923,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
       name: presets[0][0],
       config: defaults,
     }),
+    [preset, selectPreset] = useState<number | undefined>(0),
     [time, setTime] = useState(8),
     [index, setIndex] = useState(0);
   const [playing, play] = useState(false),
@@ -843,7 +967,8 @@ export function Lab({ enabled }: { enabled: boolean }) {
     play(false);
     setTime(stopAt(n, config.duration));
   }
-  function apply(s: Scenario, t = 0) {
+  function apply(s: Scenario, t = 0, selected?: number) {
+    selectPreset(selected);
     choose(s);
     row.current = Math.min(Math.floor(t / 30), s.config.duration / 30 - 1);
     setIndex(row.current * (s.config.pattern === "swarm" ? 6 : 2));
@@ -856,8 +981,13 @@ export function Lab({ enabled }: { enabled: boolean }) {
   function restore(raw: string) {
     const s = restoreRecord(raw);
     apply({ name: s.name, config: s.config }, s.time);
-    notice("条件を確認して読み込みました。");
+    notice(
+      tr("条件を確認して読み込みました。", "Scenario verified and loaded."),
+    );
   }
+  useEffect(() => {
+    notice("");
+  }, [language()]);
   const row = useRef(0);
   const wave = Math.min(Math.floor(time / 30), config.duration / 30 - 1);
   useEffect(() => {
@@ -925,17 +1055,24 @@ export function Lab({ enabled }: { enabled: boolean }) {
       window.removeEventListener("keydown", keydown);
     };
   }, [enabled, end]);
+  const title = preset === undefined ? record.name : presetTitle(preset);
   const next = run.contacts.find((e) => e.at > time + 0.001);
   return (
     <section className="lf" hidden={!enabled}>
       <div className="lf-top">
         <div className="scenario-name">
           <span className="scenario-id">SIM</span>
-          <h1 title={record.name}>{record.name}</h1>
+          <h1 title={title}>{title}</h1>
           <small>
-            {scenes[config.pattern]}　·　{config.duration} 秒　·　シード{" "}
-            {config.seed}　·　
-            {config.policy === "strict" ? "版管理あり" : "到着順"}
+            {scenes[config.pattern]}
+            {tr("　·　", " · ")}
+            {config.duration}
+            {tr(" 秒　·　シード ", " s · Seed ")}
+            {config.seed}
+            {tr("　·　", " · ")}
+            {config.policy === "strict"
+              ? tr("版管理あり", "Versioned")
+              : tr("到着順", "Arrival order")}
           </small>
         </div>
         <div className="lf-tools">
@@ -947,7 +1084,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
           <div className="lf-sharing" ref={fileBox}>
             <button onClick={() => toggle(!menu)} aria-expanded={menu}>
               <Glyph name="file" />
-              ファイル <Glyph name="down" size={12} />
+              {tr("ファイル", "File")} <Glyph name="down" size={12} />
             </button>
             {menu && (
               <div className="lf-pop lf-menu">
@@ -960,7 +1097,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
                     toggle(false);
                   }}
                 >
-                  条件をJSONで保存
+                  {tr("条件をJSONで保存", "Save scenario as JSON")}
                 </button>
                 <button
                   onClick={() => {
@@ -970,18 +1107,21 @@ export function Lab({ enabled }: { enabled: boolean }) {
                     try {
                       localStorage.setItem(draftKey, JSON.stringify(saved));
                       remember(true);
-                      notice("再生記録を保存しました。");
+                      notice(tr("再生記録を保存しました。", "Replay saved."));
                     } catch {
                       notice(
-                        "ファイルに保存しました。ブラウザの保存容量が不足しています。",
+                        tr(
+                          "ファイルに保存しました。ブラウザの保存容量が不足しています。",
+                          "File saved. Browser storage is full.",
+                        ),
                       );
                     }
                   }}
                 >
-                  再生記録を保存
+                  {tr("再生記録を保存", "Save replay")}
                 </button>
                 <button onClick={() => upload.current?.click()}>
-                  JSONを読み込む
+                  {tr("JSONを読み込む", "Load JSON")}
                 </button>
                 {resume && (
                   <button
@@ -994,7 +1134,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
                       }
                     }}
                   >
-                    前回の保存位置に戻る
+                    {tr("前回の保存位置に戻る", "Resume saved replay")}
                   </button>
                 )}
               </div>
@@ -1004,7 +1144,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
             type="file"
             hidden
             accept=".json,application/json"
-            aria-label="物理演習JSON"
+            aria-label={tr("物理演習JSON", "Flight lab JSON")}
             ref={upload}
             onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -1012,11 +1152,19 @@ export function Lab({ enabled }: { enabled: boolean }) {
               if (f)
                 try {
                   if (f.size > 2_000_000)
-                    throw Error("2 MB以内のJSONを指定してください。");
+                    throw Error(
+                      tr(
+                        "2 MB以内のJSONを指定してください。",
+                        "Choose a JSON file up to 2 MB.",
+                      ),
+                    );
                   restore(await f.text());
                 } catch {
                   notice(
-                    "演習ファイルを読み込めません。形式または記録を確認してください。",
+                    tr(
+                      "演習ファイルを読み込めません。形式または記録を確認してください。",
+                      "Could not load the exercise. Check the file format and replay data.",
+                    ),
                   );
                   toggle(false);
                 }
@@ -1031,7 +1179,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
             aria-expanded={edit}
           >
             <Glyph name="edit" />
-            シナリオ編集
+            {tr("シナリオ編集", "Edit scenario")}
           </button>
           <button
             className="primary"
@@ -1045,27 +1193,32 @@ export function Lab({ enabled }: { enabled: boolean }) {
             }}
           >
             <Glyph name="play" size={14} />
-            先頭から再生
+            {tr("先頭から再生", "Play from start")}
           </button>
         </div>
       </div>
       {msg && (
         <div className="lf-flex lf-msg" role="status">
           {msg}
-          <button onClick={() => notice("")}>閉じる</button>
+          <button onClick={() => notice("")}>{tr("閉じる", "Close")}</button>
         </div>
       )}
       <dialog
         ref={editorModal}
         className="editor-dialog"
-        aria-label="シナリオ編集"
+        aria-label={tr("シナリオ編集", "Edit scenario")}
         onCancel={() => editor(false)}
         onClick={(e) => {
           if (e.target === e.currentTarget) editor(false);
         }}
       >
         {edit && (
-          <Editor current={record} apply={apply} close={() => editor(false)} />
+          <Editor
+            current={record}
+            preset={preset}
+            apply={(s, i) => apply(s, 0, i)}
+            close={() => editor(false)}
+          />
         )}
       </dialog>
       {enabled && (
@@ -1075,22 +1228,26 @@ export function Lab({ enabled }: { enabled: boolean }) {
             <div className="lf-deck">
               <div className="lf-flex lf-play">
                 <button
-                  aria-label="演習の先頭へ"
-                  title="先頭へ"
+                  aria-label={tr("演習の先頭へ", "Jump to start")}
+                  title={tr("先頭へ", "Start")}
                   onClick={() => seek(0)}
                 >
                   <Glyph name="start" />
                 </button>
                 <button
-                  aria-label="演習を1秒戻す"
-                  title="1秒戻す"
+                  aria-label={tr("演習を1秒戻す", "Step back 1 second")}
+                  title={tr("1秒戻す", "Back 1 s")}
                   onClick={() => seek(time - 1)}
                 >
                   <Glyph name="back" size={14} />
                 </button>
                 <button
                   className="lf-go"
-                  aria-label={playing ? "演習を一時停止" : "演習を再生"}
+                  aria-label={
+                    playing
+                      ? tr("演習を一時停止", "Pause exercise")
+                      : tr("演習を再生", "Play exercise")
+                  }
                   onClick={() => {
                     if (time >= end) setTime(0);
                     play(!playing);
@@ -1099,8 +1256,8 @@ export function Lab({ enabled }: { enabled: boolean }) {
                   <Glyph name={playing ? "pause" : "play"} size={17} />
                 </button>
                 <button
-                  aria-label="演習を1秒進める"
-                  title="1秒進める"
+                  aria-label={tr("演習を1秒進める", "Step forward 1 second")}
+                  title={tr("1秒進める", "Forward 1 s")}
                   onClick={() => seek(time + 1)}
                 >
                   <Glyph name="next" size={14} />
@@ -1109,7 +1266,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
                   {stamp(time)} <small>/ {fmt(end)}</small>
                 </b>
                 <select
-                  aria-label="演習速度"
+                  aria-label={tr("演習速度", "Playback speed")}
                   value={speed}
                   onChange={(e) => pace(+e.target.value)}
                 >
@@ -1129,15 +1286,16 @@ export function Lab({ enabled }: { enabled: boolean }) {
                   }}
                   disabled={!next}
                 >
-                  次の接触へ →
+                  {tr("次の接触へ →", "Next contact →")}
                 </button>
                 <span className="filler" />
                 <div className="rail-legend">
-                  <i /> 受信時刻 <span>◆</span> 模擬接触
+                  <i /> {tr("受信時刻", "Received")} <span>◆</span>{" "}
+                  {tr("模擬接触", "Simulated contact")}
                 </div>
                 <button
                   className="to-details"
-                  aria-label="記録と集計"
+                  aria-label={tr("記録と集計", "Logs & stats")}
                   onClick={() =>
                     document
                       .querySelector(".lf-tables")
@@ -1145,7 +1303,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
                   }
                 >
                   <Glyph name="list" size={14} />
-                  記録と集計
+                  {tr("記録と集計", "Logs & stats")}
                   <Glyph name="down" size={12} />
                 </button>
               </div>
@@ -1155,7 +1313,7 @@ export function Lab({ enabled }: { enabled: boolean }) {
                   min={0}
                   max={end}
                   step={0.05}
-                  aria-label="物理演習の時刻"
+                  aria-label={tr("物理演習の時刻", "Flight lab time")}
                   value={time}
                   onChange={(e) => seek(+e.target.value)}
                 />
@@ -1170,7 +1328,10 @@ export function Lab({ enabled }: { enabled: boolean }) {
                           left: (i / end) * 100 + "%",
                           height: Math.min(20, 3 + count * 3) + "px",
                         }}
-                        title={fmt(i) + " ・ " + count + "通"}
+                        title={
+                          fmt(i) +
+                          tr(` ・ ${count}通`, ` · Reports received: ${count}`)
+                        }
                       />
                     ) : null;
                   })}
@@ -1191,7 +1352,10 @@ export function Lab({ enabled }: { enabled: boolean }) {
                       setIndex(c.pair * 2);
                       seekTo(c.at);
                     }}
-                    aria-label={c.at + "秒の接触へ"}
+                    aria-label={tr(
+                      `${c.at}秒の接触へ`,
+                      `Jump to contact at ${c.at} s`,
+                    )}
                   />
                 ))}
                 {Array.from({ length: 7 }, (_, k) => (
@@ -1203,15 +1367,21 @@ export function Lab({ enabled }: { enabled: boolean }) {
               <div className="t-foot">
                 <span>
                   <i />{" "}
-                  {playing ? "再生中" : time === end ? "演習終了" : "一時停止"}
+                  {playing
+                    ? tr("再生中", "Playing")
+                    : time === end
+                      ? tr("演習終了", "Finished")
+                      : tr("一時停止", "Paused")}
                 </span>
-                <span>演習時間　{end} 秒</span>
+                <span>{tr(`演習時間　${end} 秒`, `Duration ${end} s`)}</span>
                 <span>
-                  受信済み　{run.arrivals.filter((a) => a.at <= time).length} 通
+                  {tr("受信済み　", "Received ")}
+                  {run.arrivals.filter((a) => a.at <= time).length}
+                  {tr(" 通", "")}
                 </span>
                 <span className="filler" />
-                <span>SPACE　再生 / 停止</span>
-                <span>←　→　1秒移動</span>
+                <span>{tr("SPACE　再生 / 停止", "Space · Play / pause")}</span>
+                <span>{tr("←　→　1秒移動", "← → Step 1 s")}</span>
               </div>
             </div>
           }
@@ -1229,7 +1399,10 @@ export function Lab({ enabled }: { enabled: boolean }) {
       )}
       <Compare key={JSON.stringify(config)} config={config} />
       <p className="lf-note">
-        日本地図に模擬航跡を重ねた演習です。地形の起伏は強調しており、航跡は実際の位置や距離、飛行性能を表しません。
+        {tr(
+          "日本地図に模擬航跡を重ねた演習です。地形の起伏は強調しており、航跡は実際の位置や距離、飛行性能を表しません。",
+          "Simulated tracks appear over a map of Japan. Terrain heights are exaggerated. Positions, distances and flight performance are fictional.",
+        )}
       </p>
     </section>
   );
@@ -1245,9 +1418,14 @@ function Mirror({ state }: { state: PublicState }) {
   return (
     <section className="lf">
       <div className="lf-top">
-        <h1>{scenes[config.pattern]}　／　物理演習</h1>
+        <h1>
+          {scenes[config.pattern]}
+          {tr("　／　物理演習", " / Flight lab")}
+        </h1>
         <b>
-          {stamp(time)}　{speed ? speed + "×" : "一時停止"}
+          {stamp(time)}
+          {tr("　", " ")}
+          {speed ? speed + "×" : tr("一時停止", "Paused")}
         </b>
       </div>
       <Dashboard
@@ -1258,7 +1436,10 @@ function Mirror({ state }: { state: PublicState }) {
         select={set}
         controls={
           <div className="lf-remote">
-            閲覧専用　·　統制席と時計を同期　·　視点は自由に変更できます。
+            {tr(
+              "閲覧専用　·　統制席と時計を同期　·　視点は自由に変更できます。",
+              "View only · Clock synced to the control desk · Move the camera freely.",
+            )}
           </div>
         }
       />

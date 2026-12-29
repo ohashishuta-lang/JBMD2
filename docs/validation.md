@@ -1,4 +1,13 @@
-# v1.0.0 検証記録
+# v1.1.0 日英版の検証
+
+2026年12月29日、Apple Silicon MacでPython 88件、Web 70件が合格。TypeScriptの型検査、配布用ビルド、標準7事例のプロセス起動試験と[2場面の比較](../examples/compare.mjs)も実施した。
+
+- [言語切替](../web/i18n.test.mjs)ではURL指定、保存した言語、ブラウザ言語の優先順、標準7事例の英語表示、日英での記録とシナリオパックの一致を検査した。
+- [英語版のChrome試験](../scripts/check-i18n.cjs)では、第2場面の27秒で言語を切り替えても時刻を保ち、29秒に返事が届いても確認席の判断時の表示が変わらないことを確認。3場面の操作、英語HTMLレポート、主要画面の英語表示と幅320〜1440pxでの表示も検査した。
+- 日本語版の[3席再生と復元](../scripts/check-v1.cjs)、[合同演習](../scripts/check-team.cjs)、[物理演習・閲覧共有](../scripts/check-ui.cjs)もChromeで再試験した。
+- 下記v1.0.0と同じ方法で試験用サーバーを起動し、別ターミナルから `node scripts/check-i18n.cjs 8754` を実行すると英語版を検査できる。プロセス起動の確認は `python3.11 scripts/acceptance.py --quick --workers 3`。全時計条件の再試験、Windowsやスマートフォン実機での確認、物理的な妥当性や訓練効果の評価は含まない。
+
+## v1.0.0 検証記録
 
 2026年12月29日にApple Silicon MacでWeb 66件、Python 88件が合格。TypeScriptの型検査と画面のビルドも実施した。
 

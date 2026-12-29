@@ -1,3 +1,4 @@
+import { serverText, tr } from "./i18n.ts";
 import React, { useState, useEffect, useRef } from "react";
 import { Glyph } from "./icons";
 type Sample = { time: string; kp: number };
@@ -26,7 +27,7 @@ export function UtcClock() {
 export function SpaceWeather() {
   const [data, set] = useState<Space>(),
     [busy, wait] = useState(false),
-    [msg, notify] = useState(""),
+    [offline, setOffline] = useState(false),
     [until, limit] = useState(0),
     [now, tick] = useState(Date.now),
     [at, hover] = useState<number | null>(null);
@@ -36,7 +37,7 @@ export function SpaceWeather() {
   async function load(update: boolean) {
     const seq = ++request.current;
     wait(true);
-    notify("");
+    setOffline(false);
     try {
       const r = await fetch("/api/space", {
         signal: AbortSignal.timeout(9000),
@@ -56,8 +57,7 @@ export function SpaceWeather() {
       limit(Date.now() + v.retryAfter * 1000);
       hover(null);
     } catch {
-      if (seq === request.current)
-        notify("統制席に接続できません。接続を確認してください。");
+      if (seq === request.current) setOffline(true);
     } finally {
       if (seq === request.current) wait(false);
     }
@@ -74,7 +74,7 @@ export function SpaceWeather() {
   }, [open]);
   const latest = data?.points.at(-1);
   const stale =
-    !!msg ||
+    offline ||
     data?.stale ||
     !latest ||
     now - Date.parse(latest.time) >= 21600000;
@@ -90,8 +90,8 @@ export function SpaceWeather() {
     <>
       <button
         className="space-button"
-        aria-label="宇宙天気"
-        title="NOAA 宇宙天気"
+        aria-label={tr("宇宙天気", "Space weather")}
+        title={tr("NOAA 宇宙天気", "NOAA space weather")}
         onClick={() => {
           tick(Date.now());
           show(true);
@@ -100,7 +100,7 @@ export function SpaceWeather() {
         }}
       >
         <Glyph name="weather" size={18} />
-        <span>宇宙天気</span>
+        <span>{tr("宇宙天気", "Space weather")}</span>
         {latest && (
           <code className={stale ? "old" : ""}>
             Kp {latest.kp.toFixed(2)}
@@ -110,7 +110,7 @@ export function SpaceWeather() {
       </button>
       <dialog
         ref={dialog}
-        aria-label="宇宙天気"
+        aria-label={tr("宇宙天気", "Space weather")}
         className="space-modal"
         onClose={() => show(false)}
         onClick={(e) => {
@@ -120,32 +120,40 @@ export function SpaceWeather() {
         <div>
           <div className="space-title">
             <Glyph name="weather" size={20} />
-            宇宙天気 <small>NOAA / SWPC</small>
+            {tr("宇宙天気", "Space weather")} <small>NOAA / SWPC</small>
             <span className="filler" />
             <button
-              aria-label="宇宙天気を閉じる"
+              aria-label={tr("宇宙天気を閉じる", "Close space weather")}
               onClick={() => dialog.current?.close()}
             >
               <Glyph name="x" />
             </button>
           </div>
           <section>
-            <small>地磁気の乱れ　／　惑星K指数</small>
+            <small>
+              {tr(
+                "地磁気の乱れ　／　惑星K指数",
+                "Geomagnetic activity / Planetary K index",
+              )}
+            </small>
             <div className="space-value">
               Kp {latest ? latest.kp.toFixed(2) : "—"}{" "}
               <span aria-live="polite" className={stale ? "old" : ""}>
                 {busy
-                  ? "確認中"
+                  ? tr("確認中", "Checking")
                   : latest
                     ? stale
-                      ? "過去の記録"
-                      : "取得済み"
-                    : "未取得"}
+                      ? tr("過去の記録", "Outdated")
+                      : tr("取得済み", "Updated")
+                    : tr("未取得", "No data")}
               </span>
             </div>
             {latest && data?.fetchedAt ? (
               <>
-                <p>最新区間の開始　{iso(latest.time)} UTC</p>
+                <p>
+                  {tr("最新区間の開始", "Latest interval starts ·")}　
+                  {iso(latest.time)} UTC
+                </p>
                 <div className="axis-box">
                   <div aria-hidden="true">
                     <span>9</span>
@@ -156,7 +164,7 @@ export function SpaceWeather() {
                   <div
                     className="space-chart"
                     onMouseLeave={() => hover(null)}
-                    aria-label="3時間ごとのKp"
+                    aria-label={tr("3時間ごとのKp", "Kp at 3-hour intervals")}
                   >
                     {bins.map((ts) => {
                       const v = entries.get(ts);
@@ -170,7 +178,7 @@ export function SpaceWeather() {
                           aria-label={
                             iso(new Date(ts).toISOString()) +
                             " UTC　" +
-                            (v ? "Kp " + v.kp : "欠測")
+                            (v ? "Kp " + v.kp : tr("欠測", "No reading"))
                           }
                           aria-pressed={ts === at}
                         >
@@ -190,24 +198,47 @@ export function SpaceWeather() {
                   {at !== null
                     ? iso(new Date(at).toISOString()) +
                       " UTC　" +
-                      (entries.has(at) ? "Kp " + entries.get(at)!.kp : "欠測")
-                    : "直近72時間　／　3時間ごとの推定値"}
+                      (entries.has(at)
+                        ? "Kp " + entries.get(at)!.kp
+                        : tr("欠測", "No reading"))
+                    : tr(
+                        "直近72時間　／　3時間ごとの推定値",
+                        "Last 72 hours · 3-hour estimates",
+                      )}
                 </p>
-                <p>取得日時　{iso(data.fetchedAt)} UTC</p>
+                <p>
+                  {tr("取得日時", "Retrieved ·")}　{iso(data.fetchedAt)} UTC
+                </p>
               </>
             ) : (
               <p>
-                地球全体の地磁気活動を0〜9で示す指標です。最新の公開データから、3時間ごとの値を最大72時間分表示します。
+                {tr(
+                  "地球全体の地磁気活動を0〜9で示す指標です。最新の公開データから、3時間ごとの値を最大72時間分表示します。",
+                  "Kp measures global geomagnetic activity from 0 to 9. The chart shows up to 72 hours of readings in three-hour intervals.",
+                )}
               </p>
             )}
-            {(msg || data?.error) && (
+            {(offline || data?.error) && (
               <p role="alert">
-                {msg || data?.error}
-                {latest ? "　前回の取得結果を表示しています。" : ""}
+                {offline
+                  ? tr(
+                      "統制席に接続できません。接続を確認してください。",
+                      "Cannot reach the control desk. Check your connection.",
+                    )
+                  : serverText(data?.error ?? "")}
+                {latest
+                  ? tr(
+                      "　前回の取得結果を表示しています。",
+                      " Showing the last available data.",
+                    )
+                  : ""}
               </p>
             )}
             <p>
-              「データを取得」を押すとNOAAに接続します。演習内容は送信されず、演習の計算にも影響しません。
+              {tr(
+                "「データを取得」を押すとNOAAに接続します。演習内容は送信されず、演習の計算にも影響しません。",
+                "“Fetch data” contacts NOAA. Exercise data stays on this computer and the readings do not affect the simulation.",
+              )}
             </p>
             <div className="space-source">
               <a
@@ -215,7 +246,7 @@ export function SpaceWeather() {
                 rel="noreferrer"
                 href="https://www.spaceweather.gov/products/planetary-k-index"
               >
-                NOAA SWPC 公開データ ↗
+                {tr("NOAA SWPC 公開データ ↗", "NOAA SWPC data ↗")}
               </a>
               <button
                 className="primary"
@@ -224,10 +255,10 @@ export function SpaceWeather() {
               >
                 <Glyph name="rotate" />
                 {busy
-                  ? "確認中"
+                  ? tr("確認中", "Checking")
                   : remain
-                    ? remain + "秒後に再取得"
-                    : "データを取得"}
+                    ? tr(`${remain}秒後に再取得`, `Retry in ${remain}s`)
+                    : tr("データを取得", "Fetch data")}
               </button>
             </div>
           </section>

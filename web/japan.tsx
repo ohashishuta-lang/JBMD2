@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import React, { useRef, useState } from "react";
 
 // World pixels of GSI's Web Mercator XYZ tiles at zoom level 6.
@@ -20,6 +21,45 @@ const presets: [string, number, number, number][] = [
   ["小笠原諸島", 142, 26, 2.45],
   ["全域", 138.2, 34.5, 0.84],
 ];
+// Display names are shared by the flat map, relief view and globe. Keep
+// the original keys stable when a user switches languages mid-exercise.
+const placeNames: Record<string, string> = {
+  日本列島: "Japan",
+  北日本: "North",
+  東日本: "East",
+  西日本: "West",
+  南西諸島: "Nansei Islands",
+  小笠原諸島: "Ogasawara",
+  全域: "Full map",
+  札幌: "Sapporo",
+  仙台: "Sendai",
+  東京: "Tokyo",
+  大阪: "Osaka",
+  福岡: "Fukuoka",
+  那覇: "Naha",
+  稚内: "Wakkanai",
+  釧路: "Kushiro",
+  函館: "Hakodate",
+  青森: "Aomori",
+  秋田: "Akita",
+  新潟: "Niigata",
+  金沢: "Kanazawa",
+  名古屋: "Nagoya",
+  広島: "Hiroshima",
+  高知: "Kochi",
+  鹿児島: "Kagoshima",
+  石垣: "Ishigaki",
+  奄美: "Amami",
+  父島: "Chichijima",
+  沖ノ鳥島: "Okinotorishima",
+  南鳥島: "Minamitorishima",
+  日本海: "Sea of Japan",
+  太平洋: "Pacific Ocean",
+  東シナ海: "East China Sea",
+};
+export function placeName(name: string) {
+  return tr(name, placeNames[name] ?? name);
+}
 const scale = (v: View) => 0.268 * v.zoom;
 function bounded(x: number, y: number, zoom: number): View {
   return {
@@ -50,9 +90,9 @@ export function MapControls({ view, move }: SharedMap) {
   return (
     <div className="mapbar">
       <div className="maptools">
-        <span>地図連動</span>
+        <span>{tr("地図連動", "Linked maps")}</span>
         <select
-          aria-label="地図の表示範囲"
+          aria-label={tr("地図の表示範囲", "Map region")}
           value={preset?.[0] ?? ""}
           onChange={(e) => {
             const [, lon, lat, z] = presets.find(
@@ -63,15 +103,17 @@ export function MapControls({ view, move }: SharedMap) {
         >
           {!preset && (
             <option value="" disabled>
-              カスタム
+              {tr("カスタム", "Custom")}
             </option>
           )}
           {presets.map(([name]) => (
-            <option key={name}>{name}</option>
+            <option key={name} value={name}>
+              {placeName(name)}
+            </option>
           ))}
         </select>
         <button
-          aria-label="地図を縮小"
+          aria-label={tr("地図を縮小", "Zoom out")}
           disabled={view.zoom <= 0.84}
           onClick={() => zoomBy(1 / 1.4)}
         >
@@ -79,23 +121,34 @@ export function MapControls({ view, move }: SharedMap) {
         </button>
         <output>{view.zoom.toFixed(1)}×</output>
         <button
-          aria-label="地図を拡大"
+          aria-label={tr("地図を拡大", "Zoom in")}
           disabled={view.zoom >= 4}
           onClick={() => zoomBy(1.4)}
         >
           ＋
         </button>
-        <button aria-label="地図を初期位置に戻す" onClick={() => move(HOME)}>
-          初期位置
+        <button
+          aria-label={tr("地図を初期位置に戻す", "Reset map")}
+          onClick={() => move(HOME)}
+        >
+          {tr("初期位置", "Reset")}
         </button>
       </div>
-      <span className="mapnote">模擬航跡　破線は区画の更新順</span>
+      <span className="mapnote">
+        {tr(
+          "模擬航跡　破線は区画の更新順",
+          "Simulated tracks · Dashes show zone updates in sequence",
+        )}
+      </span>
       <a
         href="https://maps.gsi.go.jp/development/ichiran.html"
         target="_blank"
         rel="noopener noreferrer"
       >
-        出典　国土地理院「白地図」「陰影起伏図」を加工 ↗
+        {tr(
+          "出典　国土地理院「白地図」「陰影起伏図」を加工 ↗",
+          "Adapted from GSI Japan blank and hillshade maps ↗",
+        )}
       </a>
     </div>
   );
@@ -153,7 +206,7 @@ export function JapanMap({
     { length: view.zoom >= 2 ? 24 : 10 },
     (_, i) => i * (view.zoom >= 2 ? 2 : 5),
   );
-  const bg = side + "-water";
+  const bg = React.useId() + "-water";
   return (
     <svg
       className="field"
@@ -161,9 +214,15 @@ export function JapanMap({
       tabIndex={0}
       aria-label={
         standalone
-          ? "日本地図の平面図。ドラッグまたは矢印キーで移動"
+          ? tr(
+              "日本地図の平面図。ドラッグまたは矢印キーで移動",
+              "Map of Japan. Drag or use arrow keys to pan.",
+            )
           : side +
-            " 日本地図と模擬航跡。ドラッグまたは矢印キーで左右の地図を同時に移動"
+            tr(
+              " 日本地図と模擬航跡。ドラッグまたは矢印キーで左右の地図を同時に移動",
+              " · Map of Japan with simulated tracks. Drag or use arrow keys to pan all linked maps.",
+            )
       }
       onPointerDown={(e) => {
         if (
@@ -212,8 +271,11 @@ export function JapanMap({
     >
       <title>
         {standalone
-          ? "日本列島　国土地理院の地図"
-          : "国土地理院の日本地図。左右連動でドラッグ移動できます。"}
+          ? tr("日本列島　国土地理院の地図", "Japan · GSI Japan")
+          : tr(
+              "国土地理院の日本地図。左右連動でドラッグ移動できます。",
+              "Map from GSI Japan. Drag to pan all linked maps.",
+            )}
       </title>
       <defs>
         <radialGradient id={bg}>
@@ -277,7 +339,7 @@ export function JapanMap({
                   y={4 + offset}
                   textAnchor={dir < 0 ? "end" : "start"}
                 >
-                  {name}
+                  {placeName(name)}
                 </text>
               </g>
             );
@@ -299,9 +361,9 @@ export function JapanMap({
             textAnchor="middle"
             fill="#7da4ba"
             fontSize="12"
-            letterSpacing="4"
+            letterSpacing={tr("4", "0.6")}
           >
-            {name}
+            {placeName(name)}
           </text>
         );
       })}

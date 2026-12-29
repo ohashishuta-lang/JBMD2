@@ -1,3 +1,4 @@
+import { tr, language } from "./i18n.ts";
 import React, { useMemo } from "react";
 import type { Session, Result } from "./team";
 import { Glyph } from "./icons";
@@ -13,7 +14,7 @@ export function DebriefPanel({
 }) {
   const report = useMemo(
     () => buildDebrief(session, result),
-    [session, result],
+    [session, result, language()],
   );
   function download() {
     const a = document.createElement("a");
@@ -31,11 +32,11 @@ export function DebriefPanel({
       aria-labelledby="db-heading"
     >
       <div className="db-title">
-        <h2 id="db-heading">振り返りレポート</h2>
+        <h2 id="db-heading">{tr("振り返りレポート", "Debrief report")}</h2>
         <small>{report.meta}</small>
         <button type="button" onClick={download}>
           <Glyph name="file" />
-          レポートを保存（HTML）
+          {tr("レポートを保存（HTML）", "Save report (HTML)")}
         </button>
       </div>
       <dl className="db-stats">

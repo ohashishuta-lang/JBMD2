@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import React, { useEffect, useRef, useState, useImperativeHandle } from "react";
 import { Glyph } from "./icons";
 import { JapanMap, project, useMap } from "./japan";
@@ -147,41 +148,61 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
   const reviewed = review.messages.at(-1);
   const ref = control.reference ?? control.source?.rev;
   const isOld = !!received && received.rev !== ref;
-  const compare = received ? (isOld ? "旧版" : "一致") : "未着";
+  const compare = received
+    ? isOld
+      ? tr("旧版", "Outdated report")
+      : tr("一致", "Report matches")
+    : tr("未着", "No report");
   const reply = r.query?.status === "late" ? r.query.at : null;
   const note = control.hit
-    ? "模擬接触 " + control.hit.at.toFixed(2) + " 秒"
+    ? tr("模擬接触 ", "Simulated contact at ") +
+      control.hit.at.toFixed(2) +
+      tr(" 秒", " s")
     : control.late
-      ? stamp(control.late.at) +
-        " に v" +
-        control.late.rev +
-        " が遅着。判断は確定済み"
+      ? tr(
+          `${stamp(control.late.at)} に v${control.late.rev} が遅着。判断は確定済み`,
+          `v${control.late.rev} arrived at ${stamp(control.late.at)}, after the decision.`,
+        )
       : control.failed
-        ? "照会失敗。応答なし"
+        ? tr("照会失敗。応答なし", "Request failed. No reply.")
         : review.lookup === "arrived"
-          ? "照会に1秒で応答"
+          ? tr("照会に1秒で応答", "Reply received in 1 s")
           : review.lookup === "legacy"
-            ? "照会に即時応答（旧記録）"
+            ? tr("照会に即時応答（旧記録）", "Immediate reply (legacy)")
             : review.lookup === "missing"
-              ? "照会の回答が期限までに未着"
+              ? tr("照会の回答が期限までに未着", "No reply by the deadline")
               : receive.choice === "query"
                 ? session.legacy
-                  ? "照会に即時応答（旧記録）"
-                  : "照会の回答を待機中"
-                : "橙は模擬機 A、青は模擬機 B";
+                  ? tr("照会に即時応答（旧記録）", "Immediate reply (legacy)")
+                  : tr("照会の回答を待機中", "Waiting for a reply")
+                : tr(
+                    "橙は模擬機 A、青は模擬機 B",
+                    "Aircraft A in orange, B in blue",
+                  );
   const reference =
     control.reference === null
-      ? "発信記録を更新中"
-      : "照合基準 v" + control.reference + "　／　受信 " + compare;
+      ? tr("発信記録を更新中", "Updating source reports")
+      : tr(
+          `照合基準 v${control.reference}　／　受信 ${compare}`,
+          `Reference v${control.reference} · ${compare}`,
+        );
   return (
-    <section className="sr-replay" aria-label="3席の同期リプレイ">
+    <section
+      className="sr-replay"
+      aria-label={tr("3席の同期リプレイ", "Synchronized replay")}
+    >
       <div className="sr-head">
         <h2>
           <Glyph name="layers" />
-          3席の同期リプレイ
+          {tr("3席の同期リプレイ", "Synchronized replay")}
         </h2>
         <code>{id}</code>
-        {event && <b>教官　{eventLabels[event.kind]}</b>}
+        {event && (
+          <b>
+            {tr("教官　", "Instructor · ")}
+            {eventLabels[event.kind]}
+          </b>
+        )}
         <div className="sr-jumps">
           {result.rounds.map((x) => (
             <button
@@ -189,7 +210,7 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
               aria-pressed={round === x.i}
               onClick={() => jump(x.t + 1)}
             >
-              第{x.i + 1}場面
+              {tr(`第${x.i + 1}場面`, `Round ${x.i + 1}`)}
             </button>
           ))}
         </div>
@@ -198,7 +219,7 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
         <Panel
           seat="control"
           map={map}
-          title="統制席"
+          title={tr("統制席", "Control desk")}
           version={control.source?.rev}
           summary={reference}
           detail={note}
@@ -221,13 +242,20 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
         <Panel
           seat="receive"
           map={map}
-          title="受信席"
+          title={tr("受信席", "Receiving desk")}
           version={received?.rev}
-          summary={receive.choice ? labels[receive.choice] : "受信履歴を再生中"}
+          summary={
+            receive.choice
+              ? labels[receive.choice]
+              : tr("受信履歴を再生中", "Replaying reports")
+          }
           detail={
             received
-              ? `発信 ${stamp(received.sent)}　受信 ${stamp(received.at)}`
-              : "採用した報告なし"
+              ? tr(
+                  `発信 ${stamp(received.sent)}　受信 ${stamp(received.at)}`,
+                  `Sent ${stamp(received.sent)} · Received ${stamp(received.at)}`,
+                )
+              : tr("採用した報告なし", "No accepted reports")
           }
           warn={!received || isOld}
         >
@@ -236,19 +264,30 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
         <Panel
           seat="review"
           map={map}
-          title="確認席"
+          title={tr("確認席", "Decision desk")}
           version={reviewed?.rev}
-          summary={review.choice ? labels[review.choice] : "判断前"}
+          summary={
+            review.choice
+              ? labels[review.choice]
+              : tr("判断前", "Decision pending")
+          }
           detail={
             !review.choice
-              ? "確認時刻 " + stamp(r.t + 1)
+              ? tr("確認時刻 ", "Decision at ") + stamp(r.t + 1)
               : review.lookup === "missing"
-                ? "照会の回答が未着"
+                ? tr("照会の回答が未着", "No reply at decision time")
                 : reviewed
-                  ? (review.lookup ? "照会" : "転送") +
-                    "　" +
-                    (review.valid ? "発信版と一致" : "発信版と不一致")
-                  : "受信席が報告を保留"
+                  ? (review.lookup
+                      ? tr("照会", "Reply")
+                      : tr("転送", "Forwarded")) +
+                    tr("　", " · ") +
+                    (review.valid
+                      ? tr("発信版と一致", "Matches source")
+                      : tr("発信版と不一致", "Source mismatch"))
+                  : tr(
+                      "受信席が報告を保留",
+                      "Receiving desk withheld the report",
+                    )
           }
           warn={review.valid === false}
         >
@@ -256,12 +295,19 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
         </Panel>
       </div>
       <div className="sr-controls">
-        <button aria-label="3席の先頭へ" onClick={() => jump(0)}>
+        <button
+          aria-label={tr("3席の先頭へ", "Restart three-desk replay")}
+          onClick={() => jump(0)}
+        >
           <Glyph name="start" />
         </button>
         <button
           className="primary"
-          aria-label={playing ? "3席を停止" : "3席を再生"}
+          aria-label={
+            playing
+              ? tr("3席を停止", "Pause three-desk replay")
+              : tr("3席を再生", "Play three-desk replay")
+          }
           onClick={() => {
             if (time === 60) jump(0);
             play(!playing);
@@ -270,7 +316,7 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
           <Glyph name={playing ? "pause" : "play"} />
         </button>
         <select
-          aria-label="3席の速度"
+          aria-label={tr("3席の速度", "Three-desk replay speed")}
           value={speed}
           onChange={(e) => setSpeed(+e.target.value)}
         >
@@ -284,7 +330,7 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
           {stamp(time)}.{Math.floor(time * 10) % 10}
         </code>
         <input
-          aria-label="3席の時刻"
+          aria-label={tr("3席の時刻", "Three-desk replay time")}
           type="range"
           min={0}
           max={60}
@@ -293,24 +339,51 @@ function Replay({ session, result, initialTime, controlRef }: ReplayProps) {
           onChange={(e) => jump(+e.target.value)}
         />
         <div className="sr-jumps">
-          <button onClick={() => jump(r.t)}>受信 {stamp(r.t)}</button>
-          <button onClick={() => jump(r.t + 1)}>確認 {stamp(r.t + 1)}</button>
+          <button aria-pressed={time === r.t} onClick={() => jump(r.t)}>
+            {tr("受信", "Received")} {stamp(r.t)}
+          </button>
+          <button aria-pressed={time === r.t + 1} onClick={() => jump(r.t + 1)}>
+            {tr("確認", "Decision")} {stamp(r.t + 1)}
+          </button>
           {reply !== null && (
-            <button onClick={() => jump(reply)}>遅着 {stamp(reply)}</button>
+            <button aria-pressed={time === reply} onClick={() => jump(reply)}>
+              {tr("遅着", "Late reply")} {stamp(reply)}
+            </button>
           )}
         </div>
       </div>
       <div className="sr-help">
         <span>
-          統制席は発信版と模擬航跡を表示。受信席と確認席は各判断時の報告を保持します。
+          {control.late
+            ? tr(
+                `回答は判断の${control.late.at - r.t - 1}秒後に到着。右の画面には、判断時点で見えていた情報だけが残ります。`,
+                `The reply arrived ${control.late.at - r.t - 1} s after the decision. The right-hand view keeps only what was known at the deadline.`,
+              )
+            : review.choice &&
+                review.lookup === "missing" &&
+                received &&
+                receive.choice === "query"
+              ? tr(
+                  `${stamp(r.t)} に受信席は v${received.rev} を転送せず、最新版を照会。${stamp(r.t + 1)} の判断までに確認席には報告が届きませんでした。`,
+                  `At ${stamp(r.t)}, the receiving desk asked for an update instead of forwarding v${received.rev}. The decision desk had no report at ${stamp(r.t + 1)}.`,
+                )
+              : tr(
+                  "統制席は発信版と模擬航跡を表示。受信席と確認席は各判断時の報告を保持します。",
+                  "Control shows the simulated flight and source reports. The other desks keep the reports they had when they acted.",
+                )}
         </span>
-        <button onClick={() => map.move(home)}>地図を戻す</button>
+        <button onClick={() => map.move(home)}>
+          {tr("地図を戻す", "Reset map")}
+        </button>
         <a
           href="https://maps.gsi.go.jp/development/ichiran.html"
           target="_blank"
           rel="noopener noreferrer"
         >
-          国土地理院「白地図」「陰影起伏図」を加工 ↗
+          {tr(
+            "国土地理院「白地図」「陰影起伏図」を加工 ↗",
+            "Adapted from GSI Japan blank and hillshade maps ↗",
+          )}
         </a>
       </div>
     </section>

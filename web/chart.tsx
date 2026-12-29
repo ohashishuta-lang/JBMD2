@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import React from "react";
 import { anchor, inconsistentIds, snapshot } from "./replay";
 import { JapanMap, project, View, useMap } from "./japan";
@@ -64,17 +65,19 @@ export function Chart({
       <div className="chart-top">
         <b>
           <em className={left ? "tagA" : "tagB"}>{side}</em>
-          {left ? "発信装置" : "受信装置"}
+          {left ? tr("発信装置", "Source") : tr("受信装置", "Receiver")}
         </b>
         <span>
           {conflicts.length > 0 && (
             <strong className="fail">
-              判定と状態が不整合 {conflicts.join("、")}　
+              {tr("判定と状態が不整合", "Decision conflict")}{" "}
+              {conflicts.join(tr("、", ", "))}　
             </strong>
           )}
-          {items.length} 航跡
+          {items.length} {tr("航跡", items.length === 1 ? "track" : "tracks")}
           {items.length > onMap.length &&
-            " ・ 範囲外 " + (items.length - onMap.length)}
+            tr(" ・ 範囲外 ", " · Outside view ") +
+              (items.length - onMap.length)}
         </span>
       </div>
       <JapanMap side={side} {...map}>
@@ -108,7 +111,10 @@ export function Chart({
               }}
               onClick={() => select(id)}
               style={{ cursor: "pointer" }}
-              aria-label={id + " 区画" + v.zone + " 第" + rev + "版"}
+              aria-label={tr(
+                `${id} 区画${v.zone} 第${rev}版`,
+                `${id} zone ${v.zone}, revision ${rev}`,
+              )}
             >
               {active && (
                 <polyline

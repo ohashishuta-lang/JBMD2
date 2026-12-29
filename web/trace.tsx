@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import React from "react";
 import type { Frame, Msg } from "./chart";
 import "./trace.css";
@@ -10,10 +11,16 @@ type Arrival = {
   prior?: Msg;
 };
 
-const labels: Record<string, string> = {
-  apply: "採用",
-  stale: "旧版棄却",
-  duplicate: "重複",
+export const decisionLabels: Record<string, string> = {
+  get apply() {
+    return tr("採用", "Applied");
+  },
+  get stale() {
+    return tr("旧版棄却", "Stale");
+  },
+  get duplicate() {
+    return tr("重複", "Duplicate");
+  },
 };
 
 // Only the observed prefix is available here. Associate decisions by position
@@ -44,14 +51,28 @@ function trackHistory(frames: Frame[], focus: string) {
 
 function explanation(message: Msg, arrival: Arrival) {
   const { expected, decision, prior } = arrival;
-  if (expected === "duplicate") return `第${message.rev}版は同じ内容で受信済み`;
+  if (expected === "duplicate")
+    return tr(
+      `第${message.rev}版は同じ内容で受信済み`,
+      `Already received v${message.rev}`,
+    );
   if (expected === "stale" && prior) {
-    const newer = `第${prior.rev}版${prior.zone === null ? "で終了" : "を受信"}済み`;
-    return decision === "apply" ? newer + "。旧版を誤採用" : newer;
+    const newer = tr(
+      `第${prior.rev}版${prior.zone === null ? "で終了" : "を受信"}済み`,
+      prior.zone === null
+        ? `Ended at v${prior.rev}`
+        : `Already at v${prior.rev}`,
+    );
+    return decision === "apply"
+      ? newer + tr("。旧版を誤採用", ". Older revision applied in error")
+      : newer;
   }
-  if (expected !== decision) return "判定が期待値と異なります";
-  if (message.zone === null) return "航跡の終了を通知";
-  return prior ? `第${prior.rev}版から更新` : "初回の採用";
+  if (expected !== decision)
+    return tr("判定が期待値と異なります", "Unexpected decision");
+  if (message.zone === null) return tr("航跡の終了を通知", "Track ended");
+  return prior
+    ? tr(`第${prior.rev}版から更新`, `Updated from v${prior.rev}`)
+    : tr("初回の採用", "First report applied");
 }
 
 function Transit({
@@ -99,37 +120,52 @@ export function ReportTrace({
     <button
       type="button"
       onClick={() => go(at)}
-      aria-label={`${label}時刻の${at}秒へ移動`}
+      aria-label={tr(
+        `${label}時刻の${at}秒へ移動`,
+        `Jump to ${at}s · ${label}`,
+      )}
     >
-      {String(at).padStart(2, "0")}秒
+      {String(at).padStart(2, "0")}
+      {tr("秒", "s")}
     </button>
   );
   return (
-    <section className="rt-panel" aria-label={`${focus}の報告経路`}>
+    <section
+      className="rt-panel"
+      aria-label={tr(`${focus}の報告経路`, `Report history for ${focus}`)}
+    >
       <h2>
         <b>
-          報告の追跡 <code>{focus}</code>
+          {tr("報告の追跡", "Report history")} <code>{focus}</code>
         </b>
         <span>
-          {tick}秒時点　発信 {reports.length} 件　受信 {count} 件
+          {tr(
+            `${tick}秒時点　発信 ${reports.length} 件　受信 ${count} 件`,
+            `${tick}s · ${reports.length} sent · ${count} received`,
+          )}
         </span>
       </h2>
       {reports.length === 0 ? (
-        <p>この時点までに選択した航跡の発信記録はありません。</p>
+        <p>
+          {tr(
+            "この時点までに選択した航跡の発信記録はありません。",
+            "No reports sent for this track yet.",
+          )}
+        </p>
       ) : (
         <>
           <div className="rt-line rt-guide" aria-hidden="true">
-            <span>連番・内容</span>
-            <span>発信</span>
+            <span>{tr("連番・内容", "Seq. / Report")}</span>
+            <span>{tr("発信", "Sent")}</span>
             <span className="rt-scale">
-              <span>0秒</span>
-              <span>10秒</span>
-              <span>20秒</span>
+              <span>{tr("0秒", "0s")}</span>
+              <span>{tr("10秒", "10s")}</span>
+              <span>{tr("20秒", "20s")}</span>
             </span>
-            <span>受信・回数</span>
-            <span>遅延</span>
-            <span>判定 ／ 期待値</span>
-            <span>判定の根拠</span>
+            <span>{tr("受信・回数", "Arrival / Copy")}</span>
+            <span>{tr("遅延", "Delay")}</span>
+            <span>{tr("判定 ／ 期待値", "Actual / Expected")}</span>
+            <span>{tr("判定の根拠", "Reason")}</span>
           </div>
           <ol>
             {reports.flatMap(({ message: m, arrivals }) => {
@@ -141,50 +177,53 @@ export function ReportTrace({
                   data-error={!!a && a.decision !== a.expected}
                 >
                   <span className="rt-msg">
-                    <code>#{String(m.seq).padStart(2, "0")}</code>第{m.rev}版　
-                    {m.zone === null ? "終了" : "区画 " + m.zone}
+                    <code>#{String(m.seq).padStart(2, "0")}</code>
+                    {tr(`第${m.rev}版　`, `v${m.rev} · `)}
+                    {m.zone === null
+                      ? tr("終了", "Ended")
+                      : tr("区画 ", "Zone ") + m.zone}
                   </span>
                   <span className="rt-from">
-                    <small>発信</small>
-                    {time(m.sent, "発信")}
+                    <small>{tr("発信", "Sent")}</small>
+                    {time(m.sent, tr("発信", "Sent"))}
                   </span>
                   <Transit sent={m.sent} until={a?.at ?? tick} arrived={!!a} />
                   <span className="rt-to">
                     {a ? (
                       <>
-                        <small>受信</small>
-                        {time(a.at, "受信")}
-                        {a.attempt}回目
+                        <small>{tr("受信", "Received")}</small>
+                        {time(a.at, tr("受信", "Received"))}
+                        {tr(`${a.attempt}回目`, `#${a.attempt}`)}
                       </>
                     ) : complete ? (
-                      "欠落"
+                      tr("欠落", "Lost")
                     ) : (
-                      "未着"
+                      tr("未着", "Pending")
                     )}
                   </span>
                   <span className="rt-lag">
-                    <small>遅延 </small>
-                    {a ? a.at - m.sent + "秒" : "—"}
+                    <small>{tr("遅延", "Delay")} </small>
+                    {a ? a.at - m.sent + tr("秒", "s") : "—"}
                   </span>
                   <span className="rt-result">
                     {a ? (
                       <>
-                        <small>判定 </small>
-                        <strong>{labels[a.decision]}</strong>
-                        {" ／ "}
-                        <small>期待 </small>
-                        {labels[a.expected]}
+                        <small>{tr("判定", "Decision")} </small>
+                        <strong>{decisionLabels[a.decision]}</strong>
+                        {tr(" ／ ", " / ")}
+                        <small>{tr("期待", "Expected")} </small>
+                        {decisionLabels[a.expected]}
                       </>
                     ) : (
-                      "判定なし"
+                      tr("判定なし", "No decision")
                     )}
                   </span>
                   <span className="rt-why">
                     {a
                       ? explanation(m, a)
                       : complete
-                        ? "演習終了まで受信なし"
-                        : `${tick}秒まで受信なし`}
+                        ? tr("演習終了まで受信なし", "Missing at end of run")
+                        : tr(`${tick}秒まで受信なし`, `No arrival by ${tick}s`)}
                   </span>
                 </li>
               ));

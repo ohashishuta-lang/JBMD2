@@ -1,3 +1,5 @@
+import { tr, language } from "./i18n.ts";
+import { placeName } from "./japan";
 import * as T from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
@@ -149,9 +151,8 @@ export function mountGlobe(
   host.append(overlay);
   const cities = cityPoints.map(([name, x, y]) => {
     const el = document.createElement("span");
-    el.textContent = name;
     overlay.append(el);
-    return { el, pos: earth(x, y, 0.004) };
+    return { el, name, pos: earth(x, y, 0.004) };
   });
   const glyphs = new Map(
     Object.keys(inks).map((id) => {
@@ -175,7 +176,7 @@ export function mountGlobe(
   let w = 0,
     h = 0;
   const occupied: [number, number][] = [];
-  function positionLabel(el: HTMLElement, pos: T.Vector3, isCity = false) {
+  function positionLabel(el: HTMLElement, pos: T.Vector3, cityName?: string) {
     const ndc = pos.clone().project(camera);
     const ray = pos.clone().sub(camera.position);
     const nearest = T.MathUtils.clamp(
@@ -195,13 +196,17 @@ export function mountGlobe(
       y < 14 ||
       y > h - 16 ||
       beyond ||
-      (isCity &&
+      (!!cityName &&
         (angle === "world" ||
-          (w < 450 && el.textContent !== "東京" && el.textContent !== "札幌")));
+          (w < 450 && cityName !== "東京" && cityName !== "札幌")));
     if (el.hidden) return;
-    if (isCity) {
+    if (cityName) {
       if (
-        occupied.some(([a, b]) => Math.abs(a - x) < 36 && Math.abs(b - y) < 15)
+        occupied.some(
+          ([a, b]) =>
+            Math.abs(a - x) < (locale === "en" ? 60 : 36) &&
+            Math.abs(b - y) < 15,
+        )
       ) {
         el.hidden = true;
         return;
@@ -345,10 +350,10 @@ export function mountGlobe(
       g.label.textContent = p.inconsistent ? id + " !" : id;
       g.label.style.setProperty("--ink", p.inconsistent ? "#ff908b" : inks[id]);
       g.label.dataset.active = String(active);
-      g.label.setAttribute("aria-label", id + " を選択");
+      g.label.setAttribute("aria-label", tr(`${id} を選択`, `Select ${id}`));
       positionLabel(g.label, point);
     }
-    for (const city of cities) positionLabel(city.el, city.pos, true);
+    for (const city of cities) positionLabel(city.el, city.pos, city.name);
     renderer.render(scene, camera);
     if (animate && fraction < 0.999) schedule();
   }
@@ -457,10 +462,19 @@ export function mountGlobe(
     { passive: false, signal: signal.signal },
   );
   canvas.tabIndex = 0;
-  canvas.setAttribute(
-    "aria-label",
-    "3D地球。矢印で回転、Shiftと矢印で移動、プラスとマイナスで拡大縮小",
-  );
+  let locale = language();
+  function localize() {
+    locale = language();
+    canvas.setAttribute(
+      "aria-label",
+      tr(
+        "3D地球。矢印で回転、Shiftと矢印で移動、プラスとマイナスで拡大縮小",
+        "3D globe. Use arrow keys to rotate, Shift and arrows to pan, plus and minus to zoom.",
+      ),
+    );
+    for (const city of cities) city.el.textContent = placeName(city.name);
+  }
+  localize();
   canvas.onkeydown = (e) => {
     const directions: Record<string, number[]> = {
       ArrowRight: [20, 0],
@@ -477,6 +491,7 @@ export function mountGlobe(
   };
   return {
     update(next: SceneData) {
+      if (language() !== locale) localize();
       if (
         next.time !== data.time ||
         next.liveSpeed !== data.liveSpeed ||

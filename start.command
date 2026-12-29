@@ -4,6 +4,7 @@ cd -- "$(dirname "$0")"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 if [[ ! -x .venv/bin/python ]]; then
   if ! command -v python3.11 >/dev/null; then
+    echo 'Python 3.11 is required. See README.en.md for setup instructions.'
     echo 'Python 3.11 が必要です。README.md の手順を参照してください。'
     exit 1
   fi
@@ -11,6 +12,7 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 if ! .venv/bin/python -B -c 'import fastapi, uvicorn, websockets' 2>/dev/null; then
   if [[ ! -d wheels ]]; then
+    echo 'Install the web dependencies as described in README.en.md.'
     echo 'Web依存が未導入です。README.md の初回セットアップを実行してください。'
     exit 1
   fi
