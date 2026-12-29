@@ -1,12 +1,12 @@
 # JBMD2 · One clock, three views
 
-[日本語](README.md) · [Run the demo](#run-the-interactive-replay) · [Compare two decisions in a terminal](#reproduce-the-result-in-a-terminal) · [Explore the code](#explore-the-code) · [License](LICENSE)
+[**Try the demo in your browser**](https://ohashishuta-lang.github.io/JBMD2/?lang=en) · [日本語](README.md) · [Run the full simulator](#run-the-interactive-replay) · [Compare two decisions in a terminal](#reproduce-the-result-in-a-terminal) · [Explore the code](#explore-the-code) · [License](LICENSE)
 
 **Why is the aircraft visible on one screen and missing from the next?**
 
 JBMD2 is an open-source simulator for studying how teams share information under a deadline. Run a fictional air-defense exercise over a map of Japan, rewind to a decision and see what each person knew at that moment. Then change how you pass on a report and compare the outcomes. All three desks run on one computer.
 
-**New in v1.1** · Switch between **EN** and **日本語** during an exercise. [Start the local server](#run-the-interactive-replay), then [open the English replay](http://127.0.0.1:8712/?lang=en#team-demo).
+**[Send now or wait for an update?](https://ohashishuta-lang.github.io/JBMD2/?lang=en)** Try both choices on your phone or computer. No installation or sign-in. The clock pauses until you choose. Watch what reaches the decision desk, rewind to the deadline, then switch to **Case 02**. The same choice has a different outcome there.
 
 ![At 27 seconds, the receiving desk has revision 4. The decision desk has no report.](docs/images/replay-en.png)
 
@@ -25,6 +25,8 @@ You have a position report for aircraft A. Your teammate must decide whether to 
 Forwarding v4 immediately would have worked here. In the [baseline example](#reproduce-the-result-in-a-terminal), the copy on hand is already out of date and asking for an update works better. All times are measured from the start of the exercise. The clock pauses while you choose, so you can take your time.
 
 ## Run the interactive replay
+
+The full local simulator adds three rounds, instructor controls, separate windows and downloadable reports. Both versions support English and Japanese.
 
 Download and extract the [source ZIP](https://github.com/ohashishuta-lang/JBMD2/archive/refs/heads/main.zip) or clone the repository. Open a terminal in the folder containing `README.md`. The web UI and map data are bundled. You need Python 3.11 and an internet connection for the initial package installation. The browser demo runs without Node.js.
 
@@ -124,6 +126,8 @@ These are selected examples from each project's documentation. In JBMD2, a reply
 - Keep the server on loopback. The separate [Flight lab viewer](docs/viewer.md) supports read-only sharing over plaintext HTTP on a second port. Use it only on an isolated, trusted network.
 
 ## Explore the code
+
+- The [browser demo](web/demo.tsx) runs the same [two cases](web/demoModel.ts) as the terminal comparison. Build a standalone copy with `cd web && npm ci && npm run build:demo` using Node.js 24+. Open `dist/index.html` from the repository root, even offline. With Playwright and Chrome installed, run `node scripts/check-demo.cjs` from the root to check all four outcomes and screen widths.
 
 - [Decision logic](web/team.ts) and [synchronized replay](web/seatHistory.ts) keep later information out of earlier decisions.
 - [Scenario packs](web/packs.ts) store the initial conditions and instructor events. [Reports](web/debrief.ts) summarize the decisions.
